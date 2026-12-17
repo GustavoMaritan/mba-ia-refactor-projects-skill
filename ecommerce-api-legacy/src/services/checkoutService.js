@@ -3,8 +3,8 @@ const { PAYMENT_STATUS } = require('../models/domain');
 const { hashPassword, randomPassword } = require('../lib/passwordHasher');
 
 class CheckoutService {
-  constructor({ db, users, courses, enrollments, payments, auditLogs, paymentGateway, cache, logger }) {
-    Object.assign(this, { db, users, courses, enrollments, payments, auditLogs, paymentGateway, cache, logger });
+  constructor({ db, users, courses, enrollments, payments, auditLogs, paymentGateway, logger }) {
+    Object.assign(this, { db, users, courses, enrollments, payments, auditLogs, paymentGateway, logger });
   }
 
   async checkout({ name, email, password, courseId, card }) {
@@ -28,7 +28,6 @@ class CheckoutService {
       return { userId, enrollmentId };
     });
 
-    this.cache.set(`last_checkout_${result.userId}`, course.title);
     this.logger.debug(`checkout ok: matrícula ${result.enrollmentId}`);
     return result.enrollmentId;
   }

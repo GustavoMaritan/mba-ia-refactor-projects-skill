@@ -22,8 +22,14 @@ class Settings:
         self.DEBUG = _env_bool("FLASK_DEBUG")
         self.HOST = os.environ.get("HOST", "127.0.0.1")
         self.PORT = int(os.environ.get("PORT", "5000"))
-        self.CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+        # sem CORS_ORIGINS o CORS fica desligado; lista separada por vírgula
+        self.CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
         self.LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+
+        # sem ADMIN_TOKEN as rotas administrativas ficam negadas
+        self.ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
+        # validade do token devolvido pelo login (assinado com SECRET_KEY)
+        self.TOKEN_MAX_AGE = int(os.environ.get("TOKEN_MAX_AGE", "28800"))
 
         # SMTP: sem SMTP_HOST as notificações só vão para o log
         self.SMTP_HOST = os.environ.get("SMTP_HOST", "")
@@ -37,4 +43,5 @@ class Settings:
             "SQLALCHEMY_DATABASE_URI": self.SQLALCHEMY_DATABASE_URI,
             "SQLALCHEMY_TRACK_MODIFICATIONS": self.SQLALCHEMY_TRACK_MODIFICATIONS,
             "DEBUG": self.DEBUG,
+            "ADMIN_TOKEN": self.ADMIN_TOKEN,
         }

@@ -18,6 +18,7 @@ from services.category_service import CategoryService
 from services.notification_service import NotificationService
 from services.report_service import ReportService
 from services.task_service import TaskService
+from services.token_service import TokenService
 from services.user_service import UserService
 
 
@@ -27,13 +28,15 @@ def create_app(settings=None):
 
     app = Flask(__name__)
     app.config.update(settings.flask_config())
-    CORS(app, origins=settings.CORS_ORIGINS)
+    if settings.CORS_ORIGINS:
+        CORS(app, origins=settings.CORS_ORIGINS)
     db.init_app(app)
 
+    token_service = TokenService(settings.SECRET_KEY, settings.TOKEN_MAX_AGE)
     task_service = TaskService(NotificationService(settings))
     controllers = SimpleNamespace(
         tasks=TaskController(task_service),
-        users=UserController(UserService()),
+        users=UserController(UserService(token_service)),
         categories=CategoryController(CategoryService()),
         reports=ReportController(ReportService(task_service), settings),
     )
@@ -44,10 +47,11 @@ def create_app(settings=None):
         db.create_all()
 
     app.extensions['settings'] = settings
+    app.extensions['token_service'] = token_service
     return app
 
 
 if __name__ == '__main__':
     application = create_app()
-    s = application.extensions['settings']
-    application.run(host=s.HOST, port=s.PORT, debug=s.DEBUG)
+    app_settings = application.extensions['settings']
+    application.run(host=app_settings.HOST, port=app_settings.PORT, debug=app_settings.DEBUG)

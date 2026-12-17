@@ -1,3 +1,6 @@
+from src.models import domain
+
+
 class EstoqueInsuficiente(Exception):
     def __init__(self, produto_id):
         super().__init__(produto_id)
@@ -16,22 +19,22 @@ class PedidoModel:
         db = self._db()
         with db:
             cur = db.execute(
-                "INSERT INTO pedidos (usuario_id, status, total) VALUES (?, 'pendente', ?)",
-                (usuario_id, total),
+                "INSERT INTO pedidos (usuario_id, status, total) VALUES (?, ?, ?)",
+                (usuario_id, domain.STATUS_INICIAL, total),
             )
             pedido_id = cur.lastrowid
             db.executemany(
                 "INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
-                [(pedido_id, i["produto_id"], i["quantidade"], i["preco_unitario"]) for i in itens],
+                [(pedido_id, item["produto_id"], item["quantidade"], item["preco_unitario"]) for item in itens],
             )
-            for i in itens:
+            for item in itens:
                 # baixa condicional: se outro pedido levou o estoque antes, desfaz tudo
                 cur = db.execute(
                     "UPDATE produtos SET estoque = estoque - ? WHERE id = ? AND estoque >= ?",
-                    (i["quantidade"], i["produto_id"], i["quantidade"]),
+                    (item["quantidade"], item["produto_id"], item["quantidade"]),
                 )
                 if cur.rowcount == 0:
-                    raise EstoqueInsuficiente(i["produto_id"])
+                    raise EstoqueInsuficiente(item["produto_id"])
         return pedido_id
 
     def listar(self, usuario_id=None):
@@ -54,28 +57,31 @@ class PedidoModel:
         ).fetchall()
 
         por_pedido = {}
-        for i in itens:
-            por_pedido.setdefault(i["pedido_id"], []).append({
-                "produto_id": i["produto_id"],
-                "produto_nome": i["produto_nome"] if i["produto_existe"] is not None else "Desconhecido",
-                "quantidade": i["quantidade"],
-                "preco_unitario": i["preco_unitario"],
+        for item in itens:
+            por_pedido.setdefault(item["pedido_id"], []).append({
+                "produto_id": item["produto_id"],
+                "produto_nome": item["produto_nome"] if item["produto_existe"] is not None else "Desconhecido",
+                "quantidade": item["quantidade"],
+                "preco_unitario": item["preco_unitario"],
             })
         return [dict(p) | {"itens": por_pedido.get(p["id"], [])} for p in pedidos]
 
     def atualizar_status(self, pedido_id, status):
+        """Devolve False quando o pedido não existe."""
         db = self._db()
         with db:
-            db.execute("UPDATE pedidos SET status = ? WHERE id = ?", (status, pedido_id))
+            cur = db.execute("UPDATE pedidos SET status = ? WHERE id = ?", (status, pedido_id))
+        return cur.rowcount > 0
 
     def resumo_vendas(self):
         row = self._db().execute(
             """SELECT COUNT(*) AS total_pedidos,
                       COALESCE(SUM(total), 0) AS faturamento,
-                      COALESCE(SUM(status = 'pendente'), 0) AS pendentes,
-                      COALESCE(SUM(status = 'aprovado'), 0) AS aprovados,
-                      COALESCE(SUM(status = 'cancelado'), 0) AS cancelados
-               FROM pedidos"""
+                      COALESCE(SUM(status = ?), 0) AS pendentes,
+                      COALESCE(SUM(status = ?), 0) AS aprovados,
+                      COALESCE(SUM(status = ?), 0) AS cancelados
+               FROM pedidos""",
+            (domain.STATUS_PENDENTE, domain.STATUS_APROVADO, domain.STATUS_CANCELADO),
         ).fetchone()
         return dict(row)
 

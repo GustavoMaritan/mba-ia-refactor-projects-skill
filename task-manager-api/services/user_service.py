@@ -12,8 +12,24 @@ from utils.helpers import utcnow, validate_email
 
 logger = logging.getLogger(__name__)
 
+# campos que só um admin pode definir ou alterar
+PRIVILEGED_FIELDS = ('role', 'active')
+
+
+def _check_password(password, message):
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+        raise ValidationError(message)
+
+
+def _check_name(name):
+    if not isinstance(name, str) or not name.strip():
+        raise ValidationError('Nome é obrigatório')
+
 
 class UserService:
+    def __init__(self, tokens):
+        self.tokens = tokens
+
     def get(self, user_id):
         return get_or_404(User, user_id, 'Usuário não encontrado')
 
@@ -43,21 +59,9 @@ class UserService:
     def tasks_summary(self, user_id):
         self.get(user_id)
         now = utcnow()
-        return [
-            {
-                'id': t.id,
-                'title': t.title,
-                'description': t.description,
-                'status': t.status,
-                'priority': t.priority,
-                'created_at': str(t.created_at),
-                'due_date': str(t.due_date) if t.due_date else None,
-                'overdue': t.is_overdue(now),
-            }
-            for t in self._tasks_of(user_id)
-        ]
+        return [t.summary_dict() | {'overdue': t.is_overdue(now)} for t in self._tasks_of(user_id)]
 
-    def create(self, data):
+    def create(self, data, as_admin=False):
         if not data:
             raise ValidationError('Dados inválidos')
         name, email, password = data.get('name'), data.get('email'), data.get('password')
@@ -70,12 +74,13 @@ class UserService:
             raise ValidationError('Senha é obrigatória')
         if not validate_email(email):
             raise ValidationError('Email inválido')
-        if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
-            raise ValidationError('Senha deve ter no mínimo 4 caracteres')
+        _check_password(password, f'Senha deve ter no mínimo {MIN_PASSWORD_LENGTH} caracteres')
         if self._find_by_email(email):
             raise ConflictError('Email já cadastrado')
         if role not in VALID_ROLES:
             raise ValidationError('Role inválido')
+        if role != DEFAULT_ROLE and not as_admin:
+            raise ForbiddenError('Somente administradores podem definir o papel do usuário')
 
         user = User(name=name, email=email, role=role)
         user.set_password(password)
@@ -84,12 +89,23 @@ class UserService:
         logger.info('usuário criado: %s', user.id)
         return user.to_dict()
 
-    def update(self, user_id, data):
+    def update(self, user_id, data, as_admin=False, actor_id=None):
+        """Admin altera qualquer conta; usuário autenticado só os próprios dados, sem papel/status."""
+        if not as_admin:
+            if actor_id is None:
+                raise UnauthorizedError('Autenticação necessária')
+            if actor_id != user_id:
+                raise ForbiddenError('Sem permissão para alterar outro usuário')
         user = self.get(user_id)
+        if not as_admin and not user.active:
+            raise ForbiddenError('Usuário inativo')
         if not data:
             raise ValidationError('Dados inválidos')
+        if not as_admin and any(field in data for field in PRIVILEGED_FIELDS):
+            raise ForbiddenError('Somente administradores podem alterar papel ou status')
 
         if 'name' in data:
+            _check_name(data['name'])
             user.name = data['name']
         if 'email' in data:
             if not validate_email(data['email']):
@@ -99,14 +115,15 @@ class UserService:
                 raise ConflictError('Email já cadastrado')
             user.email = data['email']
         if 'password' in data:
-            if not isinstance(data['password'], str) or len(data['password']) < MIN_PASSWORD_LENGTH:
-                raise ValidationError('Senha muito curta')
+            _check_password(data['password'], 'Senha muito curta')
             user.set_password(data['password'])
         if 'role' in data:
             if data['role'] not in VALID_ROLES:
                 raise ValidationError('Role inválido')
             user.role = data['role']
         if 'active' in data:
+            if not isinstance(data['active'], bool):
+                raise ValidationError('Valor de active inválido')
             user.active = data['active']
 
         commit_or_fail('Erro ao atualizar')
@@ -140,8 +157,8 @@ class UserService:
         return {
             'message': 'Login realizado com sucesso',
             'user': user.to_dict(),
-            # TODO: trocar por JWT de verdade; mantido para não quebrar clientes
-            'token': 'fake-jwt-token-' + str(user.id),
+            # token assinado; vale como Authorization: Bearer <token>
+            'token': self.tokens.issue(user.id),
         }
 
     def _find_by_email(self, email):

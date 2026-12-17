@@ -1,0 +1,98 @@
+DIFERENTE  GET /health
+   antes : {"ambiente": "producao", "counts": {"pedidos": 0, "produtos": 10, "usuarios": 3}, "database": "connected", "db_path": "loja.db", "debug": false, "status": "ok", "versao": "1.0.0"}
+   depois: {"ambiente": "producao", "counts": {"pedidos": 0, "produtos": 10, "usuarios": 3}, "database": "connected", "status": "ok", "versao": "1.0.0"}
+DIFERENTE  POST /login
+   status: 200 -> 401
+   antes : {"dados": {"email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "mensagem": "Login OK", "sucesso": true}
+   depois: {"erro": "Email ou senha inválidos", "sucesso": false}
+DIFERENTE  POST /usuarios
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Nome, email e senha devem ser texto"}
+DIFERENTE  POST /usuarios
+   status: 201 -> 400
+   antes : {"dados": {"id": 5}, "sucesso": true}
+   depois: {"erro": "Email inválido"}
+DIFERENTE  POST /usuarios
+   status: 201 -> 400
+   antes : {"dados": {"id": 6}, "sucesso": true}
+   depois: {"erro": "Email já cadastrado"}
+DIFERENTE  POST /login
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Email e senha são obrigatórios"}
+DIFERENTE  POST /pedidos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Item inválido"}
+DIFERENTE  PUT /pedidos/999/status
+   status: 200 -> 404
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Pedido não encontrado"}
+DIFERENTE  GET /usuarios
+   status: 200 -> 403
+   antes : {"dados": [{"criado_em": "<ts>", "email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, {"criado_em": "<ts>", "email": "joao@email.com", "id": 2, "nome": "João Silva", "tipo": "cliente"}, {"criado_em": "<ts>", "email": "maria@email.com", "id": 3, "nome": "Maria Santos", "tipo": "clie
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  GET /usuarios/1
+   status: 200 -> 403
+   antes : {"dados": {"criado_em": "<ts>", "email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "sucesso": true}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  GET /pedidos
+   status: 200 -> 403
+   antes : {"dados": [{"criado_em": "<ts>", "id": 1, "itens": [{"preco_unitario": 5999.99, "produto_id": 1, "produto_nome": "Notebook Gamer", "quantidade": 1}, {"preco_unitario": 89.9, "produto_id": 2, "produto_nome": "Mouse Wireless", "quantidade": 2}], "status": "aprovado", "total": 6179.79, "usuario_id": 2}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  GET /pedidos/usuario/2
+   status: 200 -> 403
+   antes : {"dados": [{"criado_em": "<ts>", "id": 1, "itens": [{"preco_unitario": 5999.99, "produto_id": 1, "produto_nome": "Notebook Gamer", "quantidade": 1}, {"preco_unitario": 89.9, "produto_id": 2, "produto_nome": "Mouse Wireless", "quantidade": 2}], "status": "aprovado", "total": 6179.79, "usuario_id": 2}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  GET /relatorios/vendas
+   status: 200 -> 403
+   antes : {"dados": {"desconto_aplicavel": 323.98, "faturamento_bruto": 6479.69, "faturamento_liquido": 6155.71, "pedidos_aprovados": 1, "pedidos_cancelados": 0, "pedidos_pendentes": 1, "ticket_medio": 3239.84, "total_pedidos": 2}, "sucesso": true}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  POST /admin/query
+   status: 200 -> 400
+   antes : {"mensagem": "Query executada", "sucesso": true}
+   depois: {"erro": "Somente uma consulta SELECT é permitida"}
+DIFERENTE  POST /admin/query
+   status: 200 -> 400
+   antes : {"mensagem": "Query executada", "sucesso": true}
+   depois: {"erro": "Somente uma consulta SELECT é permitida"}
+DIFERENTE  POST /admin/query
+   status: 500 -> 400
+   antes : {"erro": "You can only execute one statement at a time."}
+   depois: {"erro": "Somente uma consulta SELECT é permitida"}
+DIFERENTE  POST /admin/query
+   status: 200 -> 400
+   antes : {"mensagem": "Query executada", "sucesso": true}
+   depois: {"erro": "Query inválida"}
+DIFERENTE  POST /admin/query
+   status: 500 -> 400
+   antes : {"erro": "no such table: tabela_que_nao_existe"}
+   depois: {"erro": "Query inválida"}
+DIFERENTE  POST /admin/query
+   antes : {"dados": [{"itens": 0, "menor_preco": 0.0, "produtos": 10, "usuarios": 0}], "sucesso": true}
+   depois: {"dados": [{"itens": 3, "menor_preco": 59.9, "produtos": 10, "usuarios": 4}], "sucesso": true}
+DIFERENTE  POST /produtos
+   status: 201 -> 403
+   antes : {"dados": {"id": 12}, "mensagem": "Produto criado", "sucesso": true}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  PUT /produtos/1
+   status: 200 -> 403
+   antes : {"mensagem": "Produto atualizado", "sucesso": true}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  DELETE /produtos/2
+   status: 200 -> 403
+   antes : {"mensagem": "Produto deletado", "sucesso": true}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  PUT /pedidos/1/status
+   status: 200 -> 403
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Acesso negado"}
+DIFERENTE  POST /pedidos
+   status: 201 -> 400
+   antes : {"dados": {"pedido_id": 3, "total": 0.0}, "mensagem": "Pedido criado com sucesso", "sucesso": true}
+   depois: {"erro": "Usuário 999 não encontrado", "sucesso": false}
+DIFERENTE  GET /health
+   antes : {"ambiente": "producao", "counts": {"pedidos": 0, "produtos": 0, "usuarios": 0}, "database": "connected", "db_path": "loja.db", "debug": false, "status": "ok", "versao": "1.0.0"}
+   depois: {"ambiente": "producao", "counts": {"pedidos": 0, "produtos": 0, "usuarios": 0}, "database": "connected", "status": "ok", "versao": "1.0.0"}
+-- 40/65 respostas idênticas

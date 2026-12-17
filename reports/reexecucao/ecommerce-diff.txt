@@ -1,0 +1,28 @@
+DIFERENTE  POST /api/checkout
+   status: 500 -> 400
+   antes : "Erro interno"
+   depois: "Bad Request"
+DIFERENTE  POST /api/checkout
+   status: 200 -> 400
+   antes : {"msg": "Sucesso", "enrollment_id": 3}
+   depois: "Bad Request"
+DIFERENTE  POST /api/checkout
+   status: 200 -> 400
+   antes : {"msg": "Sucesso", "enrollment_id": 4}
+   depois: "Bad Request"
+DIFERENTE  POST /api/checkout
+   status: 404 -> 400
+   antes : "Curso não encontrado"
+   depois: "Bad Request"
+DIFERENTE  DELETE /api/users/abc
+   status: 200 -> 400
+   antes : "Usuário deletado."
+   depois: "Bad Request"
+DIFERENTE  DELETE /api/users/999
+   status: 200 -> 404
+   antes : "Usuário deletado."
+   depois: "Usuário não encontrado"
+DIFERENTE  GET /api/admin/financial-report
+   antes : [{"course": "Clean Architecture", "revenue": 1994, "students": [{"student": "Bia", "paid": 997}, {"student": "Bia", "paid": 997}]}, {"course": "Docker", "revenue": 497, "students": [{"student": "Guilherme", "paid": 497}]}]
+   depois: [{"course": "Clean Architecture", "revenue": 0, "students": []}, {"course": "Docker", "revenue": 497, "students": [{"student": "Guilherme", "paid": 497}]}]
+-- 12/19 respostas idênticas

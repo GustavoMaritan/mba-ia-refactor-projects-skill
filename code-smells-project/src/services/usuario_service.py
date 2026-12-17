@@ -1,4 +1,5 @@
 import logging
+import re
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -6,6 +7,12 @@ from src.errors import NotFoundError, UnauthorizedError, ValidationError
 from src.models import domain
 
 logger = logging.getLogger(__name__)
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _texto(*valores):
+    return all(isinstance(v, str) for v in valores)
 
 
 class UsuarioService:
@@ -24,12 +31,21 @@ class UsuarioService:
     def criar(self, nome, email, senha):
         if not nome or not email or not senha:
             raise ValidationError("Nome, email e senha são obrigatórios")
+        if not _texto(nome, email, senha):
+            raise ValidationError("Nome, email e senha devem ser texto")
+        email = email.strip()
+        if len(email) > domain.EMAIL_MAX or not EMAIL_RE.match(email):
+            raise ValidationError("Email inválido")
+        if len(nome) > domain.NOME_USUARIO_MAX:
+            raise ValidationError("Nome muito longo")
+        if self.usuarios.email_em_uso(email):
+            raise ValidationError("Email já cadastrado")
         usuario_id = self.usuarios.criar(nome, email, generate_password_hash(senha), domain.TIPO_USUARIO_PADRAO)
         logger.info("usuário criado: id=%s", usuario_id)
         return usuario_id
 
     def autenticar(self, email, senha):
-        if not email or not senha:
+        if not email or not senha or not _texto(email, senha):
             raise ValidationError("Email e senha são obrigatórios")
         for usuario in self.usuarios.buscar_credenciais(email):
             if usuario["senha"] and check_password_hash(usuario["senha"], senha):

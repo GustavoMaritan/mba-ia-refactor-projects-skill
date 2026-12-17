@@ -12,6 +12,10 @@ class UserModel {
     return lastID;
   }
 
+  async exists(id) {
+    return Boolean(await this.db.get('SELECT 1 FROM users WHERE id = ?', [id]));
+  }
+
   delete(id) {
     return this.db.run('DELETE FROM users WHERE id = ?', [id]);
   }

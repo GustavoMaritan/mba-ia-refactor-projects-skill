@@ -9,6 +9,11 @@ from services.base import commit_or_fail, get_or_404
 from utils.helpers import is_valid_color
 
 
+def _check_name(name):
+    if not isinstance(name, str) or not name.strip():
+        raise ValidationError('Nome é obrigatório')
+
+
 def _check_color(color):
     if not is_valid_color(color):
         raise ValidationError('Cor inválida')
@@ -32,8 +37,7 @@ class CategoryService:
     def create(self, data):
         if not data:
             raise ValidationError('Dados inválidos')
-        if not data.get('name'):
-            raise ValidationError('Nome é obrigatório')
+        _check_name(data.get('name'))
         color = data.get('color', DEFAULT_COLOR)
         _check_color(color)
 
@@ -47,6 +51,7 @@ class CategoryService:
         if data is None:
             raise ValidationError('Dados inválidos')
         if 'name' in data:
+            _check_name(data['name'])
             category.name = data['name']
         if 'description' in data:
             category.description = data['description']

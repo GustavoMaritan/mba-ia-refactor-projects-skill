@@ -8,7 +8,6 @@ const PaymentModel = require('./models/paymentModel');
 const UserModel = require('./models/userModel');
 const CheckoutService = require('./services/checkoutService');
 const FakePaymentGateway = require('./services/paymentGateway');
-const MemoryCache = require('./services/memoryCache');
 const ReportService = require('./services/reportService');
 const UserService = require('./services/userService');
 const checkoutController = require('./controllers/checkoutController');
@@ -31,7 +30,6 @@ function createApp({ db, config, logger }) {
     db,
     ...models,
     paymentGateway: new FakePaymentGateway({ apiKey: config.paymentGatewayKey, logger }),
-    cache: new MemoryCache(),
     logger,
   });
   const reportService = new ReportService(models);

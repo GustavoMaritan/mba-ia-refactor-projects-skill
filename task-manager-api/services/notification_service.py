@@ -1,8 +1,6 @@
 import logging
 import smtplib
 
-from utils.helpers import utcnow
-
 logger = logging.getLogger(__name__)
 
 
@@ -12,7 +10,6 @@ class NotificationService:
     def __init__(self, settings, smtp_factory=smtplib.SMTP):
         self.settings = settings
         self.smtp_factory = smtp_factory
-        self.notifications = []
 
     @property
     def enabled(self):
@@ -39,17 +36,3 @@ class NotificationService:
             f"Prioridade: {task.priority}\nStatus: {task.status}"
         )
         self.send_email(user.email, subject, body)
-        self.notifications.append({
-            'type': 'task_assigned',
-            'user_id': user.id,
-            'task_id': task.id,
-            'timestamp': utcnow(),
-        })
-
-    def notify_task_overdue(self, user, task):
-        subject = f"Task atrasada: {task.title}"
-        body = f"Olá {user.name},\n\nA task '{task.title}' está atrasada!\n\nData limite: {task.due_date}"
-        self.send_email(user.email, subject, body)
-
-    def get_notifications(self, user_id):
-        return [n for n in self.notifications if n['user_id'] == user_id]

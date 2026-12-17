@@ -1,6 +1,13 @@
 import logging
+import sqlite3
+
+from src import database
+from src.errors import ValidationError
 
 logger = logging.getLogger(__name__)
+
+# o console aceita só leitura; a conexão read-only é a garantia, o prefixo só melhora a mensagem
+CONSULTA_PREFIXOS = ("SELECT", "WITH")
 
 
 class AdminService:
@@ -23,8 +30,6 @@ class AdminService:
             },
             "versao": self.settings.APP_VERSION,
             "ambiente": self.settings.APP_ENV,
-            "db_path": self.settings.DATABASE_PATH,
-            "debug": self.settings.DEBUG,
         }
 
     def reset_db(self):
@@ -35,11 +40,20 @@ class AdminService:
         logger.warning("banco de dados resetado via /admin/reset-db")
 
     def executar_query(self, sql):
-        """Console SQL de administração. Só acessível com ADMIN_TOKEN (ver middlewares/auth.py)."""
-        db = self._db()
+        """Console SQL de administração, somente leitura: uma instrução SELECT por chamada."""
+        if not isinstance(sql, str):
+            raise ValidationError("Query inválida")
+        sql = sql.strip().rstrip(";").strip()
+        if not sql.upper().startswith(CONSULTA_PREFIXOS) or ";" in sql:
+            raise ValidationError("Somente uma consulta SELECT é permitida")
+
+        conn = database.connect_readonly(self.settings.DATABASE_PATH)
+        try:
+            linhas = [dict(r) for r in conn.execute(sql).fetchall()]
+        except sqlite3.Error:
+            logger.exception("query administrativa rejeitada")
+            raise ValidationError("Query inválida")
+        finally:
+            conn.close()
         logger.warning("query administrativa executada")
-        cur = db.execute(sql)
-        if sql.strip().upper().startswith("SELECT"):
-            return [dict(r) for r in cur.fetchall()]
-        db.commit()
-        return None
+        return linhas
