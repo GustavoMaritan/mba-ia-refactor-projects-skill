@@ -4,7 +4,9 @@ from sqlalchemy import case, func
 
 from database import db
 from models.category import Category
-from models.constants import CLOSED_STATUSES, HIGH_PRIORITY_MAX, PRIORITY_LABELS, RECENT_ACTIVITY_DAYS
+from models.constants import (
+    CLOSED_STATUSES, DONE_STATUS, HIGH_PRIORITY_MAX, PRIORITY_LABELS, RECENT_ACTIVITY_DAYS, VALID_STATUSES,
+)
 from models.task import Task
 from models.user import User
 from services.base import get_or_404
@@ -37,7 +39,7 @@ class ReportService:
                 User.id,
                 User.name,
                 func.count(Task.id),
-                func.coalesce(func.sum(case((Task.status == 'done', 1), else_=0)), 0),
+                func.coalesce(func.sum(case((Task.status == DONE_STATUS, 1), else_=0)), 0),
             )
             .outerjoin(Task, Task.user_id == User.id)
             .group_by(User.id)
@@ -70,7 +72,7 @@ class ReportService:
                     db.select(func.count()).select_from(Task).where(Task.created_at >= since)
                 ),
                 'tasks_completed_last_7_days': _count(
-                    db.select(func.count()).select_from(Task).where(Task.status == 'done', Task.updated_at >= since)
+                    db.select(func.count()).select_from(Task).where(Task.status == DONE_STATUS, Task.updated_at >= since)
                 ),
             },
             'user_productivity': [
@@ -90,10 +92,10 @@ class ReportService:
         tasks = db.session.scalars(db.select(Task).filter_by(user_id=user_id)).all()
         now = utcnow()
 
-        stats = {'done': 0, 'pending': 0, 'in_progress': 0, 'cancelled': 0}
-        for t in tasks:
-            if t.status in stats:
-                stats[t.status] += 1
+        stats = {status: 0 for status in VALID_STATUSES}
+        for task in tasks:
+            if task.status in stats:
+                stats[task.status] += 1
 
         return {
             'user': {'id': user.id, 'name': user.name, 'email': user.email},
@@ -103,8 +105,8 @@ class ReportService:
                 'pending': stats['pending'],
                 'in_progress': stats['in_progress'],
                 'cancelled': stats['cancelled'],
-                'overdue': sum(1 for t in tasks if t.is_overdue(now)),
-                'high_priority': sum(1 for t in tasks if t.priority <= HIGH_PRIORITY_MAX),
-                'completion_rate': calculate_percentage(stats['done'], len(tasks)),
+                'overdue': sum(1 for task in tasks if task.is_overdue(now)),
+                'high_priority': sum(1 for task in tasks if task.priority <= HIGH_PRIORITY_MAX),
+                'completion_rate': calculate_percentage(stats[DONE_STATUS], len(tasks)),
             },
         }

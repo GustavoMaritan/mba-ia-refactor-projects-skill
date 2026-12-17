@@ -10,6 +10,15 @@ class ProdutoModel:
         row = self._db().execute("SELECT * FROM produtos WHERE id = ?", (produto_id,)).fetchone()
         return dict(row) if row else None
 
+    def buscar_por_ids(self, produto_ids):
+        """Produtos indexados por id, numa consulta só."""
+        ids = list(set(produto_ids))
+        if not ids:
+            return {}
+        marcadores = ", ".join("?" for _ in ids)
+        rows = self._db().execute(f"SELECT * FROM produtos WHERE id IN ({marcadores})", ids).fetchall()
+        return {r["id"]: dict(r) for r in rows}
+
     def buscar(self, termo=None, categoria=None, preco_min=None, preco_max=None):
         clauses, params = [], []
         if termo:

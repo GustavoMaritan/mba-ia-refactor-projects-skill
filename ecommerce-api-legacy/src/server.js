@@ -5,8 +5,9 @@ const { createSchema, seed } = require('./database/schema');
 const { createApp } = require('./app');
 const { createLogger } = require('./logger');
 
+const logger = createLogger(config.logLevel);
+
 async function main() {
-  const logger = createLogger(config.logLevel);
   const db = new Database(config.databaseFile);
   await createSchema(db);
   await seed(db);
@@ -16,6 +17,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('falha ao iniciar', err);
+  logger.error('falha ao iniciar', err);
   process.exit(1);
 });

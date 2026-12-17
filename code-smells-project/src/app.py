@@ -34,8 +34,9 @@ def create_app(settings=None):
         DATABASE_PATH=settings.DATABASE_PATH,
         ADMIN_TOKEN=settings.ADMIN_TOKEN,
     )
-    CORS(app, origins=settings.CORS_ORIGINS)
-    database.init_app(app)
+    if settings.CORS_ORIGINS:
+        CORS(app, origins=settings.CORS_ORIGINS)
+    database.init_app(app, settings)
 
     produtos = ProdutoModel(database.get_db)
     usuarios = UsuarioModel(database.get_db)
@@ -44,7 +45,7 @@ def create_app(settings=None):
     controllers = SimpleNamespace(
         produtos=ProdutoController(ProdutoService(produtos)),
         usuarios=UsuarioController(UsuarioService(usuarios)),
-        pedidos=PedidoController(PedidoService(pedidos, produtos, NotificationService())),
+        pedidos=PedidoController(PedidoService(pedidos, produtos, usuarios, NotificationService())),
         admin=AdminController(AdminService(database.get_db, produtos, usuarios, pedidos, settings)),
     )
 

@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
@@ -51,11 +52,11 @@ PRODUTOS_SEED = [
     ("Camiseta Dev", "Camiseta estampa código", 59.90, 100, "vestuario"),
 ]
 
-# senhas de exemplo; gravadas com hash
+# a senha de cada conta vem do ambiente (SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD)
 USUARIOS_SEED = [
-    ("Admin", "admin@loja.com", "admin123", "admin"),
-    ("João Silva", "joao@email.com", "123456", "cliente"),
-    ("Maria Santos", "maria@email.com", "senha123", "cliente"),
+    ("Admin", "admin@loja.com", "admin"),
+    ("João Silva", "joao@email.com", "cliente"),
+    ("Maria Santos", "maria@email.com", "cliente"),
 ]
 
 
@@ -65,7 +66,20 @@ def connect(path):
     return conn
 
 
-def init_db(path):
+def connect_readonly(path):
+    """Conexão que o SQLite abre só para leitura (qualquer escrita falha)."""
+    conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _senha_seed(tipo, admin_password, user_password):
+    senha = admin_password if tipo == "admin" else user_password
+    # sem senha configurada a conta fica sem acesso (login sempre falha)
+    return generate_password_hash(senha) if senha else None
+
+
+def init_db(path, admin_password="", user_password=""):
     """Cria o schema e popula o banco vazio. Roda uma vez no boot."""
     conn = connect(path)
     try:
@@ -78,7 +92,10 @@ def init_db(path):
                 )
                 conn.executemany(
                     "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
-                    [(n, e, generate_password_hash(s), t) for n, e, s, t in USUARIOS_SEED],
+                    [
+                        (nome, email, _senha_seed(tipo, admin_password, user_password), tipo)
+                        for nome, email, tipo in USUARIOS_SEED
+                    ],
                 )
     finally:
         conn.close()
@@ -97,6 +114,6 @@ def close_db(_exc=None):
         conn.close()
 
 
-def init_app(app):
-    init_db(app.config["DATABASE_PATH"])
+def init_app(app, settings):
+    init_db(settings.DATABASE_PATH, settings.SEED_ADMIN_PASSWORD, settings.SEED_USER_PASSWORD)
     app.teardown_appcontext(close_db)

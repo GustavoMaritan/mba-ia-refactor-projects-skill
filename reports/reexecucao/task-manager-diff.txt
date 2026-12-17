@@ -1,0 +1,67 @@
+DIFERENTE  POST /login
+   antes : {"message": "Login realizado com sucesso", "token": "fake-jwt-token-1", "user": {"active": true, "created_at": "<ts>", "email": "joao@email.com", "id": 1, "name": "João Silva", "role": "admin"}}
+   depois: {"message": "Login realizado com sucesso", "token": "eyJ1c2VyX2lkIjoxfQ.ayMuQw.eQzjfHoT6T64LiUijQYMCmq953Q", "user": {"active": true, "created_at": "<ts>", "email": "joao@email.com", "id": 1, "name": "João Silva", "role": "admin"}}
+DIFERENTE  POST /login
+   antes : {"message": "Login realizado com sucesso", "token": "fake-jwt-token-4", "user": {"active": true, "created_at": "<ts>", "email": "ana@email.com", "id": 4, "name": "Ana Paula", "role": "manager"}}
+   depois: {"message": "Login realizado com sucesso", "token": "eyJ1c2VyX2lkIjo0fQ.ayMuQw.l62guFFnNRdFonWXDJeMHqwUKmU", "user": {"active": true, "created_at": "<ts>", "email": "ana@email.com", "id": 4, "name": "Ana Paula", "role": "manager"}}
+DIFERENTE  PUT /categories/4
+   status: 500 -> 400
+   antes : {"error": "Erro ao atualizar"}
+   depois: {"error": "Nome é obrigatório"}
+DIFERENTE  PUT /users/2
+   status: 500 -> 400
+   antes : {"error": "Erro ao atualizar"}
+   depois: {"error": "Nome é obrigatório"}
+DIFERENTE  PUT /users/2
+   status: 500 -> 400
+   antes : {"error": "Erro ao atualizar"}
+   depois: {"error": "Valor de active inválido"}
+DIFERENTE  POST /users
+   status: 201 -> 403
+   antes : {"active": true, "created_at": "<ts>", "email": "invasor@email.com", "id": 4, "name": "Invasor", "role": "admin"}
+   depois: {"error": "Somente administradores podem definir o papel do usuário"}
+DIFERENTE  PUT /users/2
+   status: 200 -> 401
+   antes : {"active": true, "created_at": "<ts>", "email": "maria@email.com", "id": 2, "name": "Maria Santos", "role": "admin"}
+   depois: {"error": "Autenticação necessária"}
+DIFERENTE  PUT /users/2
+   status: 200 -> 401
+   antes : {"active": false, "created_at": "<ts>", "email": "maria@email.com", "id": 2, "name": "Maria Santos", "role": "admin"}
+   depois: {"error": "Autenticação necessária"}
+DIFERENTE  PUT /users/2
+   status: 200 -> 401
+   antes : {"active": false, "created_at": "<ts>", "email": "tomada@email.com", "id": 2, "name": "Maria Santos", "role": "admin"}
+   depois: {"error": "Autenticação necessária"}
+DIFERENTE  PUT /users/2
+   status: 200 -> 401
+   antes : {"active": false, "created_at": "<ts>", "email": "tomada@email.com", "id": 2, "name": "Maria Santos", "role": "admin"}
+   depois: {"error": "Autenticação necessária"}
+DIFERENTE  PUT /users/2
+   status: 200 -> 401
+   antes : {"active": false, "created_at": "<ts>", "email": "tomada@email.com", "id": 2, "name": "Maria Santos", "role": "admin"}
+   depois: {"error": "Autenticação necessária"}
+DIFERENTE  DELETE /users/3
+   status: 200 -> 403
+   antes : {"message": "Usuário deletado com sucesso"}
+   depois: {"error": "Acesso negado"}
+DIFERENTE  GET /users/2
+   antes : {"active": false, "created_at": "<ts>", "email": "tomada@email.com", "id": 2, "name": "Maria Santos", "role": "admin", "tasks": [{"category_id": 2, "created_at": "<ts>", "description": "Tela de login responsiva", "due_date": "<ts>", "id": 2, "priority": 2, "status": "in_progress", "tags": [], "title
+   depois: {"active": true, "created_at": "<ts>", "email": "maria@email.com", "id": 2, "name": "Maria Santos", "role": "user", "tasks": [{"category_id": 2, "created_at": "<ts>", "description": "Tela de login responsiva", "due_date": "<ts>", "id": 2, "priority": 2, "status": "in_progress", "tags": [], "title": 
+DIFERENTE  GET /users/3
+   status: 404 -> 200
+   antes : {"error": "Usuário não encontrado"}
+   depois: {"active": true, "created_at": "<ts>", "email": "pedro@email.com", "id": 3, "name": "Pedro Oliveira", "role": "manager", "tasks": [{"category_id": 3, "created_at": "<ts>", "description": "Pipeline com GitHub Actions", "due_date": null, "id": 3, "priority": 2, "status": "done", "tags": ["devops", "ci
+DIFERENTE  POST /users
+   antes : {"active": true, "created_at": "<ts>", "email": "carla@email.com", "id": 5, "name": "Carla", "role": "manager"}
+   depois: {"active": true, "created_at": "<ts>", "email": "carla@email.com", "id": 4, "name": "Carla", "role": "manager"}
+DIFERENTE  PUT /users/2
+   antes : {"active": true, "created_at": "<ts>", "email": "tomada@email.com", "id": 2, "name": "Maria Santos", "role": "manager"}
+   depois: {"active": true, "created_at": "<ts>", "email": "maria@email.com", "id": 2, "name": "Maria Santos", "role": "manager"}
+DIFERENTE  DELETE /users/3
+   status: 404 -> 200
+   antes : {"error": "Usuário não encontrado"}
+   depois: {"message": "Usuário deletado com sucesso"}
+DIFERENTE  GET /users
+   antes : [{"active": true, "created_at": "<ts>", "email": "joao@email.com", "id": 1, "name": "João Silva", "role": "admin", "task_count": 4}, {"active": true, "created_at": "<ts>", "email": "tomada@email.com", "id": 2, "name": "Maria Santos", "role": "manager", "task_count": 3}, {"active": true, "created_at"
+   depois: [{"active": true, "created_at": "<ts>", "email": "joao@email.com", "id": 1, "name": "João Silva", "role": "admin", "task_count": 4}, {"active": true, "created_at": "<ts>", "email": "maria@email.com", "id": 2, "name": "Maria Santos", "role": "manager", "task_count": 3}, {"active": true, "created_at":
+-- 42/60 respostas idênticas

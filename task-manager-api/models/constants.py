@@ -1,6 +1,7 @@
 """Constantes de domínio (antes repetidas como literais nas rotas)."""
 
 VALID_STATUSES = ["pending", "in_progress", "done", "cancelled"]
+DONE_STATUS = "done"
 CLOSED_STATUSES = ("done", "cancelled")
 DEFAULT_STATUS = "pending"
 

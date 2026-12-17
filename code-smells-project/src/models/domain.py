@@ -6,10 +6,16 @@ CATEGORIA_PADRAO = "geral"
 NOME_PRODUTO_MIN = 2
 NOME_PRODUTO_MAX = 200
 
-STATUS_PEDIDO = ["pendente", "aprovado", "enviado", "entregue", "cancelado"]
-STATUS_INICIAL = "pendente"
+STATUS_PENDENTE = "pendente"
+STATUS_APROVADO = "aprovado"
+STATUS_CANCELADO = "cancelado"
+STATUS_PEDIDO = [STATUS_PENDENTE, STATUS_APROVADO, "enviado", "entregue", STATUS_CANCELADO]
+STATUS_INICIAL = STATUS_PENDENTE
 
 TIPO_USUARIO_PADRAO = "cliente"
+
+NOME_USUARIO_MAX = 200
+EMAIL_MAX = 254
 
 # (faturamento acima de, percentual de desconto), da maior faixa para a menor
 FAIXAS_DESCONTO = ((10000, 0.10), (5000, 0.05), (1000, 0.02))

@@ -36,7 +36,14 @@ def _check_priority(priority):
     if not _is_int(priority):
         raise ValidationError('Prioridade inválida')
     if priority < MIN_PRIORITY or priority > MAX_PRIORITY:
-        raise ValidationError('Prioridade deve ser entre 1 e 5')
+        raise ValidationError(f'Prioridade deve ser entre {MIN_PRIORITY} e {MAX_PRIORITY}')
+
+
+def _parse_due_date(value, message):
+    parsed = parse_date(value, DATE_FORMAT)
+    if parsed is None:
+        raise ValidationError(message)
+    return parsed
 
 
 def _check_user(user_id):
@@ -103,9 +110,7 @@ class TaskService:
             category_id=category_id,
         )
         if data.get('due_date'):
-            task.due_date = parse_date(data['due_date'], DATE_FORMAT)
-            if task.due_date is None:
-                raise ValidationError('Formato de data inválido. Use YYYY-MM-DD')
+            task.due_date = _parse_due_date(data['due_date'], 'Formato de data inválido. Use YYYY-MM-DD')
         if data.get('tags'):
             task.set_tags(data['tags'])
 
@@ -138,13 +143,8 @@ class TaskService:
             _check_category(data['category_id'])
             task.category_id = data['category_id']
         if 'due_date' in data:
-            if data['due_date']:
-                parsed = parse_date(data['due_date'], DATE_FORMAT)
-                if parsed is None:
-                    raise ValidationError('Formato de data inválido')
-                task.due_date = parsed
-            else:
-                task.due_date = None
+            due_date = data['due_date']
+            task.due_date = _parse_due_date(due_date, 'Formato de data inválido') if due_date else None
         if 'tags' in data:
             task.set_tags(data['tags'])
 

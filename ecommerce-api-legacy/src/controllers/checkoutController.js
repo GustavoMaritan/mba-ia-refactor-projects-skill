@@ -1,11 +1,18 @@
-const { AppError } = require('../errors');
+const {
+  parseId, parseEmail, parseCard, parseOptionalPassword, parseName, badRequest,
+} = require('./validators');
 
 // Os nomes dos campos (usr, eml, pwd, c_id, card) fazem parte do contrato da API.
 function parseCheckout(body) {
   const { usr, eml, pwd, c_id: courseId, card } = body || {};
-  if (!usr || !eml || !courseId || !card) throw new AppError('Bad Request', 400);
-  if (typeof card !== 'string' && typeof card !== 'number') throw new AppError('Bad Request', 400);
-  return { name: usr, email: eml, password: pwd, courseId, card: String(card) };
+  if (!usr || !eml || !courseId || !card) throw badRequest();
+  return {
+    name: parseName(usr),
+    email: parseEmail(eml),
+    password: parseOptionalPassword(pwd),
+    courseId: parseId(courseId),
+    card: parseCard(card),
+  };
 }
 
 function checkoutController(checkoutService) {

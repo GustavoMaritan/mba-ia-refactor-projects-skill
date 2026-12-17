@@ -259,7 +259,7 @@ WARNING src.services.admin_service: query administrativa executada
 WARNING src.services.admin_service: banco de dados resetado via /admin/reset-db
 $ python scripts/smoke_test.py run code-smells http://127.0.0.1:5101
 -- 41/41 respostas sem erro 5xx
-$ python scripts/smoke_test.py diff reports/validation/code-smells-antes.json reports/validation/code-smells-depois.json
+$ python scripts/smoke_test.py diff reports/reexecucao/code-smells-depois.json reports/validation/code-smells-depois.json
 -- 35/41 respostas idênticas
 $ curl -X POST localhost:5101/admin/reset-db        # sem token
 403
@@ -302,13 +302,57 @@ $ python scripts/smoke_test.py run task-manager http://127.0.0.1:5103
 - **Express + sqlite3 com callbacks (P2):** o passo mais importante foi promisificar o driver; com `async/await` a transação (`BEGIN/COMMIT/ROLLBACK`) ficou simples. Como é uma conexão só, as transações entram numa fila para não se misturarem. O relatório virou uma query com `LEFT JOIN`.
 - **Flask + SQLAlchemy parcialmente organizado (P3):** a estrutura de pastas foi mantida; o trabalho foi esvaziar as rotas (regra → services, request/response → controllers), trocar APIs deprecated e corrigir N+1 com `joinedload` e `GROUP BY`. `-W error::DeprecationWarning` no boot garante que não sobrou `utcnow`.
 
-### Pendências e limites conhecidos
+### Revisão após a correção: CRITICAL/HIGH que tinham ficado abertos
 
-- **Autenticação de verdade (P3, AP04 do relatório):** qualquer cliente ainda cria usuário `admin` e o token do login continua `fake-jwt-token-<id>`. Corrigir exige um sistema de auth (JWT) e muda o contrato de todos os endpoints; ficou fora do escopo e está marcado com TODO em `services/user_service.py`.
-- **`/relatorios/vendas` (P1)** continua público: protegi só as rotas sob `/admin`. Proteger o relatório depende de existir autenticação de usuários.
-- **`/admin/query` (P1)** continua aceitando escrita quando o token é válido (mantido por compatibilidade); o ideal seria removê-lo ou limitar a SELECT.
-- **Senhas de exemplo do seed** (`admin123` etc.) continuam iguais para manter o login dos exemplos; agora são gravadas com hash.
-- Não há testes automatizados nos projetos; a validação foi feita pelo smoke test de ponta a ponta.
+Na primeira entrega, dois CRITICAL que a própria Fase 2 apontou continuaram no código da Fase 3:
+- no projeto 3, qualquer cliente sem autenticação criava usuário `admin`, promovia contas e apagava contas;
+- no projeto 1, o `/admin/query` ganhou token mas seguia executando qualquer SQL, inclusive escrita.
+
+A causa estava na skill: o T6b só ensinava a colocar um token na rota, e a Fase 3 aceitava terminar com finding marcado como "pendente". Mudanças:
+
+| Arquivo da skill | Mudança |
+|---|---|
+| `references/anti-patterns-catalog.md` (AP04) | sinais novos: papel vindo do body, alteração de papel/status/senha de outro usuário, `DELETE` de contas, token de login previsível, console SQL que aceita escrita **mesmo atrás de token** |
+| `references/refactoring-playbook.md` (T6b) | três partes obrigatórias: (a) middleware de admin; (b) papel e contas só por admin, com identidade para alterar dados de outro usuário (token assinado no login); (c) console SQL só leitura (uma instrução `SELECT`, conexão read-only) ou removido. Mais a lista de ataques a repetir na validação |
+| `SKILL.md` (Fase 3) | segurança vence compatibilidade; **gate de CRITICAL/HIGH** no passo 7 (varredura + Recommendation aplicada por completo + ataque repetido contra a app nova); passo 8: a fase não termina com CRITICAL/HIGH pendente ("fora do escopo", "compatibilidade" e TODO não valem) — se depender de decisão, para e pergunta; resumo final ganhou a seção `Security checks` |
+
+Depois disso a skill rodou de novo nos três projetos (já refatorados), com o código atual como baseline. Relatórios e validação em `reports/reexecucao/`.
+
+| Projeto | Findings na reexecução | CRITICAL/HIGH encontrados | Depois |
+|---|---|---|---|
+| 1 — code-smells-project | C3 · H2 · M2 · L3 | console SQL com escrita, relatório de vendas/dados de clientes/backoffice abertos, senhas fixas no seed, `/health` com `db_path`/`debug`, CORS aberto | 0 CRITICAL/HIGH |
+| 2 — ecommerce-api-legacy | C1 · H0 · M2 · L2 | senha do cliente vazando no log quando `pwd` vinha numérico | 0 CRITICAL/HIGH |
+| 3 — task-manager-api | C1 · H1 · M3 · L3 | criar/promover/apagar contas sem autorização, token `fake-jwt-token-<id>`, CORS aberto | 0 CRITICAL/HIGH |
+
+Ataques repetidos contra as apps novas (todos falham agora):
+
+| Projeto | Chamada | Antes → depois |
+|---|---|---|
+| 1 | `POST /admin/query` com `UPDATE`/`DELETE`/`WITH ... DELETE`/duas instruções, **com** token | 200 (dados alterados) → 400, dados intactos |
+| 1 | `GET /relatorios/vendas`, `GET /usuarios`, `GET /pedidos`, escrita em `/produtos`, `PUT /pedidos/<id>/status` sem token | 200 → 403 |
+| 1 | `POST /login` com `admin@loja.com` / `admin123` | 200 → 401 (senhas do seed vêm de `SEED_ADMIN_PASSWORD`/`SEED_USER_PASSWORD`) |
+| 2 | `POST /api/checkout` com `pwd` numérico | 500 + senha no log → 400, log sem a senha |
+| 3 | `POST /users` com `role: admin` sem token | 201 → 403 |
+| 3 | `PUT /users/<id>` com `role`/`active`/e-mail/senha sem credencial, ou com `fake-jwt-token-<id>` | 200 → 401 |
+| 3 | `PUT /users/<id>` com o token de **outro** usuário | — → 403 |
+| 3 | `DELETE /users/<id>` sem token | 200 (apagou) → 403 |
+
+Validação com o smoke test (cenários ampliados com os ataques):
+
+| Projeto | Chamadas | Idênticas à baseline da reexecução | Diferenças (todas intencionais) | 5xx |
+|---|---|---|---|---|
+| 1 | 65 | 40 | 25 | 0 (antes 5) |
+| 2 | 19 | 12 | 7 | 0 |
+| 3 | 60 | 42 | 18 | 0 (antes 3) |
+
+Cada diferença está em `reports/reexecucao/*-diff.txt` e corresponde a um item de "Intentional behavior changes" do resumo da Fase 3; o README de cada projeto descreve o comportamento novo (autorização, variáveis).
+
+### Pendências e limites conhecidos (só MEDIUM/LOW ou decisão de produto)
+
+- **Projeto 1 sem sessão de cliente:** como a API não tem login com token, os dados de clientes (`/usuarios`, `/pedidos/usuario/<id>`) ficaram só para admin, e `POST /pedidos` ainda aceita o `usuario_id` de qualquer cliente existente (AP15, MEDIUM). Liberar o cliente para ver os próprios dados exige introduzir sessão.
+- **Projeto 3:** `GET /users` ainda lista o e-mail de todos os usuários (contrato original); escrita em tasks e categorias segue aberta (não é gestão de contas); tokens não são revogados ao trocar a senha.
+- **Projeto 2:** comprar com o e-mail de um cliente existente matricula aquela conta (comportamento original; não altera papel, senha nem dados).
+- Não há testes automatizados nos projetos; a validação é o smoke test de ponta a ponta.
 
 ---
 
@@ -332,7 +376,7 @@ claude "/refactor-arch --report ../reports/audit-project-1.md"
 cd code-smells-project
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-PORT=5101 ADMIN_TOKEN=troque python app.py
+PORT=5101 ADMIN_TOKEN=troque SEED_ADMIN_PASSWORD=admin123 SEED_USER_PASSWORD=senha123 python app.py
 
 # Projeto 2
 cd ecommerce-api-legacy
@@ -344,7 +388,7 @@ cd task-manager-api
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python seed.py
-PORT=5103 python app.py
+PORT=5103 ADMIN_TOKEN=troque SECRET_KEY=troque python app.py
 ```
 Variáveis de cada projeto: ver `.env.example` dentro dele.
 
@@ -353,11 +397,11 @@ Com a API no ar (banco recém-criado: apague `loja.db` / rode `seed.py` antes):
 ```bash
 ADMIN_TOKEN=troque python scripts/smoke_test.py run code-smells  http://127.0.0.1:5101 --out /tmp/p1.json
 ADMIN_TOKEN=troque python scripts/smoke_test.py run ecommerce    http://127.0.0.1:5102 --out /tmp/p2.json
-python scripts/smoke_test.py run task-manager http://127.0.0.1:5103 --out /tmp/p3.json
+ADMIN_TOKEN=troque python scripts/smoke_test.py run task-manager http://127.0.0.1:5103 --out /tmp/p3.json
 
-# comparar com as respostas da versão original
-python scripts/smoke_test.py diff reports/validation/code-smells-antes.json /tmp/p1.json
-python scripts/smoke_test.py diff reports/validation/ecommerce-antes.json   /tmp/p2.json
-python scripts/smoke_test.py diff reports/validation/task-manager-antes.json /tmp/p3.json
+# comparar com as respostas registradas na reexecução
+python scripts/smoke_test.py diff reports/reexecucao/code-smells-depois.json /tmp/p1.json
+python scripts/smoke_test.py diff reports/reexecucao/ecommerce-depois.json   /tmp/p2.json
+python scripts/smoke_test.py diff reports/reexecucao/task-manager-depois.json /tmp/p3.json
 ```
-As únicas diferenças esperadas são as da tabela "Mudanças de comportamento intencionais".
+O registro do projeto 1 foi feito sem `SEED_*_PASSWORD` (login das contas de exemplo falha) e os tokens assinados do login (projeto 3) mudam a cada execução; fora isso as respostas devem ser idênticas. A comparação com a versão original continua em `reports/validation/`.

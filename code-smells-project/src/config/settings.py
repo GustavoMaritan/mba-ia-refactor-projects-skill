@@ -6,6 +6,10 @@ def _env_bool(name, default="false"):
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes")
 
 
+def _env_list(name):
+    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
 class Settings:
     """Configuração lida do ambiente. Nada de segredo fixo no código."""
 
@@ -19,7 +23,11 @@ class Settings:
         self.PORT = int(os.environ.get("PORT", "5000"))
         self.DATABASE_PATH = os.environ.get("DATABASE_PATH", "loja.db")
         self.APP_ENV = os.environ.get("APP_ENV", "producao")
-        self.CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
-        # rotas /admin/* ficam bloqueadas enquanto ADMIN_TOKEN não for definido
+        # sem CORS_ORIGINS o CORS fica desligado (só mesma origem)
+        self.CORS_ORIGINS = _env_list("CORS_ORIGINS")
+        # rotas administrativas ficam bloqueadas enquanto ADMIN_TOKEN não for definido
         self.ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
+        # senhas das contas de exemplo; sem elas as contas são criadas sem acesso
+        self.SEED_ADMIN_PASSWORD = os.environ.get("SEED_ADMIN_PASSWORD", "")
+        self.SEED_USER_PASSWORD = os.environ.get("SEED_USER_PASSWORD", "")
         self.LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")

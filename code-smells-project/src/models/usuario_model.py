@@ -1,3 +1,5 @@
+from src.models import domain
+
 PUBLIC_COLUMNS = "id, nome, email, tipo, criado_em"
 
 
@@ -22,7 +24,14 @@ class UsuarioModel:
         ).fetchall()
         return [dict(r) for r in rows]
 
-    def criar(self, nome, email, senha_hash, tipo="cliente"):
+    def existe(self, usuario_id):
+        return self._db().execute("SELECT 1 FROM usuarios WHERE id = ?", (usuario_id,)).fetchone() is not None
+
+    def email_em_uso(self, email):
+        row = self._db().execute("SELECT 1 FROM usuarios WHERE lower(email) = lower(?)", (email,)).fetchone()
+        return row is not None
+
+    def criar(self, nome, email, senha_hash, tipo=domain.TIPO_USUARIO_PADRAO):
         db = self._db()
         with db:
             cur = db.execute(

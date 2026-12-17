@@ -9,7 +9,7 @@ Transformações concretas, cada uma com antes/depois em Python e JavaScript. Ap
 | T3 | Extrair model/repository do God Class | AP03, AP09 |
 | T4 | Extrair service layer | AP07, AP14, AP18 |
 | T5 | Controller fino + rotas declarativas | AP03, AP07 |
-| T6 | Error handler centralizado (+ T6b auth de admin) | AP16, AP06, AP04 |
+| T6 | Error handler centralizado (+ T6b auth de admin, papel/contas e console SQL) | AP16, AP06, AP04 |
 | T7 | Composition root / injeção de dependência | AP08, AP09 |
 | T8 | Eliminar N+1 | AP13 |
 | T9 | Hash de senha seguro | AP05 |
@@ -230,25 +230,90 @@ function errorHandler(err, req, res, next) {
 module.exports = { AppError, asyncHandler, errorHandler };
 ```
 
-### T6b — Autorização de rotas administrativas
-**Python**
+### T6b — Autorização de rotas administrativas e de contas
+
+Resolve AP04 por inteiro. Os três itens abaixo são obrigatórios quando o sinal existir no projeto; aplicar só o (a) deixa o finding aberto.
+
+**(a) Middleware de admin** — token vindo de config, comparação em tempo constante, negado quando o token não está configurado.
+
+Python
 ```python
-def admin_required(settings):
-    def decorator(fn):
-        @wraps(fn)
-        def wrapper(*a, **kw):
-            token = request.headers.get("X-Admin-Token", "")
-            if not settings.ADMIN_TOKEN or not hmac.compare_digest(token, settings.ADMIN_TOKEN):
-                return jsonify({"erro": "Acesso negado"}), 403
-            return fn(*a, **kw)
-        return wrapper
-    return decorator
+def admin_required(fn):
+    @wraps(fn)
+    def wrapper(*a, **kw):
+        expected = current_app.config.get("ADMIN_TOKEN", "")
+        sent = request.headers.get("X-Admin-Token", "")
+        if not expected or not hmac.compare_digest(sent, expected):
+            return jsonify({"erro": "Acesso negado"}), 403
+        return fn(*a, **kw)
+    return wrapper
+
+def is_admin_request():
+    expected = current_app.config.get("ADMIN_TOKEN", "")
+    return bool(expected) and hmac.compare_digest(request.headers.get("X-Admin-Token", ""), expected)
 ```
-**JS**
+JS
 ```js
-const requireAdmin = (token) => (req, res, next) =>
-  token && req.get('X-Admin-Token') === token ? next() : res.status(403).send('Acesso negado');
+const isAdmin = (token, req) => !!token && safeEqual(req.get('X-Admin-Token') || '', token);
+const requireAdmin = (token) => (req, res, next) => (isAdmin(token, req) ? next() : res.status(403).send('Acesso negado'));
 ```
+Aplicar em: rotas `/admin/*`, relatórios financeiros/de todos os clientes, exclusão de contas.
+
+**(b) Papel e contas só por admin** — a regra fica no service; o controller só informa se a chamada é de admin.
+
+Antes
+```python
+role = data.get('role', 'user')          # qualquer um cria admin
+if 'role' in data: user.role = data['role']   # qualquer um promove qualquer conta
+bp.route('/users/<id>', methods=['DELETE'])   # qualquer um apaga contas
+```
+Depois
+```python
+# controller
+def create(self):
+    return jsonify(self.service.create(request.get_json(silent=True), as_admin=is_admin_request())), 201
+
+# service
+PRIVILEGED_FIELDS = ("role", "active")
+
+def create(self, data, as_admin=False):
+    role = data.get("role", DEFAULT_ROLE)
+    if role != DEFAULT_ROLE and not as_admin:
+        raise ForbiddenError("Somente administradores podem definir o papel do usuário")
+
+def update(self, user_id, data, as_admin=False):
+    if not as_admin and any(f in data for f in PRIVILEGED_FIELDS):
+        raise ForbiddenError("Somente administradores podem alterar papel ou status")
+
+# rota
+bp.add_url_rule('/users/<int:user_id>', 'delete_user', admin_required(c.delete), methods=['DELETE'])
+```
+Alteração de dados de **outro** usuário (e-mail, senha) também exige identidade: com um token de sessão real, só o próprio usuário ou admin; sem sistema de sessão no projeto, restringir a admin. Se o login devolve um token falso/previsível, troque por um token assinado (`itsdangerous`/`jsonwebtoken` com a `SECRET_KEY`) mantendo a mesma chave no JSON de resposta.
+
+**(c) Console SQL** — preferir remover a rota. Se ela fizer parte do contrato, deixar somente leitura:
+
+Python (sqlite3)
+```python
+READ_ONLY_PREFIXES = ("SELECT", "WITH")
+
+def executar_query(self, sql):
+    sql = (sql or "").strip().rstrip(";")
+    if not sql.upper().startswith(READ_ONLY_PREFIXES) or ";" in sql:
+        raise ValidationError("Somente uma consulta SELECT é permitida")
+    conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)   # conexão read-only
+    try:
+        conn.row_factory = sqlite3.Row
+        return [dict(r) for r in conn.execute(sql).fetchall()]
+    except sqlite3.Error:
+        logger.exception("query administrativa inválida")
+        raise ValidationError("Query inválida")
+    finally:
+        conn.close()
+```
+JS: mesma checagem de prefixo + `new sqlite3.Database(path, sqlite3.OPEN_READONLY)` (ou usuário de banco só com `SELECT` em Postgres/MySQL).
+A conexão read-only é a garantia; a checagem de prefixo só melhora a mensagem de erro.
+
+**Verificação (Fase 3, passo 7):** repetir o ataque descrito no finding e ver que ele falha — `POST /users` com `role: admin` sem token → 403; `PUT` de `role` sem token → 403; `DELETE /users/1` sem token → 403; `/admin/query` com `DELETE FROM ...` mesmo com token → 400 e dados intactos.
 
 ## T7 — Composition root / injeção de dependência
 
