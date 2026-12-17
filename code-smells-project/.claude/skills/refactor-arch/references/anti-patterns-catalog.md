@@ -61,9 +61,14 @@ grep -rnE "(query|run|get|all|exec)\(\s*\`[^\`]*\\$\{" --include=*.js --include=
 **Resolve:** T3 (extrair models/repositories) + T4 (services) + T5 (controllers/rotas).
 
 ## AP04 — Endpoint administrativo perigoso sem autenticação · CRITICAL
-**Sinais:** rotas como `/admin/query` que executam SQL recebido no body, `/admin/reset-db`, `DELETE` em massa, `eval`/`exec`, relatórios financeiros abertos, sem checagem de auth/role.
-**Por quê:** qualquer pessoa na rede lê ou apaga o banco.
-**Resolve:** T6b (middleware de autorização) — exigir token de admin vindo de config; desabilitado por padrão quando o token não está configurado.
+**Sinais:**
+- console SQL: rota que executa SQL recebido no body (`/admin/query`, `/sql`, `/debug/exec`) — **continua CRITICAL mesmo atrás de token** se aceitar escrita (`INSERT/UPDATE/DELETE/DROP`) ou várias instruções;
+- operações destrutivas ou em massa: `/admin/reset-db`, `DELETE` em massa, `eval`/`exec`;
+- **gestão de contas sem checagem de papel**: criar usuário com `role`/`is_admin`/`perfil` vindo do body; `PUT/PATCH` que altera `role`, `active` ou senha de **outro** usuário; `DELETE /users/:id` aberto;
+- relatórios financeiros ou dados de todos os clientes abertos;
+- token de login previsível ou que nunca é validado (`'fake-jwt-token-' + id`), tornando qualquer "auth" decorativa.
+**Por quê:** qualquer pessoa na rede lê ou apaga o banco, vira admin ou toma contas de terceiros.
+**Resolve:** T6b — (a) middleware de autorização com token de admin vindo de config, negado por padrão; (b) atribuição/alteração de papel e exclusão/desativação de contas só por admin; (c) console SQL somente leitura (uma instrução `SELECT`, conexão read-only) ou removido. Proteger a rota sem limitar o que ela faz **não** resolve o finding.
 
 ## AP05 — Senha sem hash ou com hash fraco · CRITICAL
 **Sinais:** senha gravada como veio (`INSERT ... senha`), comparação `WHERE senha = ?`, `hashlib.md5`/`sha1` sem salt, função caseira (`base64` repetido, `badCrypto`), senha padrão fixa (`p || "123456"`).
