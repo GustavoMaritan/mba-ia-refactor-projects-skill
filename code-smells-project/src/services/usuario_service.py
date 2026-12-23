@@ -34,11 +34,15 @@ class UsuarioService:
             raise ValidationError("Nome, email e senha são obrigatórios")
         if not _texto(nome, email, senha):
             raise ValidationError("Nome, email e senha devem ser texto")
-        email = email.strip()
+        nome, email = nome.strip(), email.strip()
+        if not nome or not email:
+            raise ValidationError("Nome, email e senha são obrigatórios")
         if len(email) > domain.EMAIL_MAX or not EMAIL_RE.match(email):
             raise ValidationError("Email inválido")
         if len(nome) > domain.NOME_USUARIO_MAX:
             raise ValidationError("Nome muito longo")
+        if len(senha) < domain.SENHA_MIN:
+            raise ValidationError(f"Senha deve ter pelo menos {domain.SENHA_MIN} caracteres")
         if self.usuarios.email_em_uso(email):
             raise ValidationError("Email já cadastrado")
         try:
@@ -51,7 +55,7 @@ class UsuarioService:
     def autenticar(self, email, senha):
         if not email or not senha or not _texto(email, senha):
             raise ValidationError("Email e senha são obrigatórios")
-        usuario = self.usuarios.buscar_credenciais(email)
+        usuario = self.usuarios.buscar_credenciais(email.strip())
         if usuario and usuario["senha"] and check_password_hash(usuario["senha"], senha):
             logger.info("login ok: id=%s", usuario["id"])
             return {k: usuario[k] for k in ("id", "nome", "email", "tipo")}

@@ -1,7 +1,6 @@
 from flask import jsonify
 
 from src.controllers.corpo_json import ler_corpo
-from src.models.admin_model import BancoIndisponivel
 
 
 class AdminController:
@@ -23,10 +22,7 @@ class AdminController:
         })
 
     def health(self):
-        try:
-            return jsonify(self.service.health()), 200
-        except BancoIndisponivel:
-            return jsonify({"status": "erro", "detalhes": "banco indisponível"}), 500
+        return jsonify(self.service.health()), 200
 
     def reset_db(self):
         self.service.reset_db()

@@ -1,5 +1,6 @@
 """Composition root: monta config, banco, models, services, controllers e rotas."""
 import logging
+from functools import partial
 from types import SimpleNamespace
 
 from flask import Flask
@@ -33,6 +34,7 @@ def create_app(settings=None):
     app.config.update(
         SECRET_KEY=settings.SECRET_KEY,
         DEBUG=settings.DEBUG,
+        MAX_CONTENT_LENGTH=settings.MAX_CONTENT_LENGTH,
         DATABASE_PATH=settings.DATABASE_PATH,
         ADMIN_TOKEN=settings.ADMIN_TOKEN,
     )
@@ -47,11 +49,13 @@ def create_app(settings=None):
     tokens = TokenService(settings.SECRET_KEY, settings.TOKEN_MAX_AGE)
     app.extensions["tokens"] = tokens
 
+    admin = AdminModel(database.get_db, partial(database.connect_readonly, settings.DATABASE_PATH))
+
     controllers = SimpleNamespace(
         produtos=ProdutoController(ProdutoService(produtos)),
         usuarios=UsuarioController(UsuarioService(usuarios), tokens),
         pedidos=PedidoController(PedidoService(pedidos, produtos, usuarios, NotificationService())),
-        admin=AdminController(AdminService(AdminModel(database.get_db, settings.DATABASE_PATH), settings)),
+        admin=AdminController(AdminService(admin, settings)),
     )
 
     register_routes(app, controllers)

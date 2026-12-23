@@ -2,6 +2,7 @@ import math
 
 from src.errors import ConflictError, NotFoundError, ValidationError
 from src.models import domain
+from src.services.conversao import inteiro
 
 
 def _preco(valor):
@@ -13,15 +14,6 @@ def _preco(valor):
     except OverflowError:
         return None
     return preco if math.isfinite(preco) else None
-
-
-def _estoque(valor):
-    """Estoque como int (5 ou 5.0) que caiba no SQLite; None se não for."""
-    if isinstance(valor, float) and valor.is_integer():
-        valor = int(valor)
-    if isinstance(valor, bool) or not isinstance(valor, int) or abs(valor) > domain.INTEIRO_MAX:
-        return None
-    return valor
 
 
 class ProdutoService:
@@ -38,6 +30,8 @@ class ProdutoService:
         return produto
 
     def buscar(self, termo, categoria, preco_min, preco_max):
+        if termo and len(termo) > domain.TERMO_BUSCA_MAX:
+            raise ValidationError("Termo de busca muito longo")
         return self.produtos.buscar(termo, categoria, preco_min, preco_max)
 
     def criar(self, dados):
@@ -68,12 +62,13 @@ class ProdutoService:
         if "estoque" not in dados:
             raise ValidationError("Estoque é obrigatório")
 
-        nome, preco, estoque = dados["nome"], _preco(dados["preco"]), _estoque(dados["estoque"])
+        nome, preco, estoque = dados["nome"], _preco(dados["preco"]), inteiro(dados["estoque"])
         descricao = dados.get("descricao", "")
         categoria = dados.get("categoria", domain.CATEGORIA_PADRAO)
 
         if not isinstance(nome, str):
             raise ValidationError("Nome inválido")
+        nome = nome.strip()
         if descricao is not None and not isinstance(descricao, str):
             raise ValidationError("Descrição inválida")
         if preco is None:
@@ -84,6 +79,12 @@ class ProdutoService:
             raise ValidationError("Preço não pode ser negativo")
         if estoque < 0:
             raise ValidationError("Estoque não pode ser negativo")
+        if preco > domain.PRECO_MAX:
+            raise ValidationError(f"Preço máximo: {domain.PRECO_MAX}")
+        if estoque > domain.ESTOQUE_MAX:
+            raise ValidationError(f"Estoque máximo: {domain.ESTOQUE_MAX}")
+        if descricao and len(descricao) > domain.DESCRICAO_MAX:
+            raise ValidationError("Descrição muito longa")
         if len(nome) < domain.NOME_PRODUTO_MIN:
             raise ValidationError("Nome muito curto")
         if len(nome) > domain.NOME_PRODUTO_MAX:

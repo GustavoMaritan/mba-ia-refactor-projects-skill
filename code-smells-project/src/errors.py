@@ -11,6 +11,9 @@ class AppError(Exception):
         self.message = message
         self.extra = extra
 
+    def corpo(self):
+        return {"erro": self.message, **self.extra}
+
 
 class ValidationError(AppError):
     status = 400
@@ -34,3 +37,12 @@ class ConflictError(AppError):
 
 class UnauthorizedError(AppError):
     status = 401
+
+
+class HealthCheckError(AppError):
+    """Banco fora do ar; o corpo segue o formato do /health."""
+
+    status = 500
+
+    def corpo(self):
+        return {"status": "erro", "detalhes": self.message}

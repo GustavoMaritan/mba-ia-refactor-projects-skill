@@ -25,7 +25,7 @@ class UsuarioModel:
 
     def buscar_credenciais(self, email):
         row = self._db().execute(
-            "SELECT id, nome, email, tipo, senha FROM usuarios WHERE email = ?", (email,)
+            "SELECT id, nome, email, tipo, senha FROM usuarios WHERE lower(email) = lower(?)", (email,)
         ).fetchone()
         return dict(row) if row else None
 

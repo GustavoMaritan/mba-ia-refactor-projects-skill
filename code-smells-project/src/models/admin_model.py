@@ -1,8 +1,6 @@
 import logging
 import sqlite3
 
-from src import database
-
 logger = logging.getLogger(__name__)
 
 TABELAS = ("itens_pedido", "pedidos", "produtos", "usuarios")
@@ -17,9 +15,9 @@ class ConsultaInvalida(Exception):
 
 
 class AdminModel:
-    def __init__(self, get_db, database_path):
+    def __init__(self, get_db, abrir_somente_leitura):
         self._db = get_db
-        self.database_path = database_path
+        self._abrir_somente_leitura = abrir_somente_leitura
 
     def contar_registros(self):
         try:
@@ -40,7 +38,7 @@ class AdminModel:
 
     def consultar(self, sql, tempo_max, linhas_max):
         """Executa a consulta numa conexão só de leitura e devolve no máximo `linhas_max` linhas."""
-        conn = database.connect_readonly(self.database_path, tempo_max)
+        conn = self._abrir_somente_leitura(tempo_max)
         try:
             linhas = conn.execute(sql).fetchmany(linhas_max)
         except (sqlite3.Error, ValueError) as erro:   # ValueError: caractere nulo no SQL

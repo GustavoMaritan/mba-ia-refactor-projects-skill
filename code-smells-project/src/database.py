@@ -6,48 +6,57 @@ from pathlib import Path
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
 
+from src import migracao
+from src.models import domain
+
 logger = logging.getLogger(__name__)
 
 # maior resultado (texto/blob) que o console aceita montar, em bytes
 CONSOLE_VALOR_MAX = 1_000_000
 
+# de quantas em quantas instruções da VM do SQLite o limite de tempo é conferido
+CONSOLE_INTERVALO_CHECAGEM = 10_000
+
 # colunas que nem o console SQL do admin pode ler
 COLUNAS_SENSIVEIS = {("usuarios", "senha")}
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS produtos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT,
-    descricao TEXT,
-    preco REAL,
-    estoque INTEGER,
-    categoria TEXT,
-    ativo INTEGER DEFAULT 1,
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS usuarios (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT,
-    email TEXT,
-    senha TEXT,
-    tipo TEXT DEFAULT 'cliente',
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS pedidos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    usuario_id INTEGER,
-    status TEXT DEFAULT 'pendente',
-    total REAL,
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS itens_pedido (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    pedido_id INTEGER,
-    produto_id INTEGER,
-    quantidade INTEGER,
-    preco_unitario REAL
-);
-"""
+SCHEMA = (
+    f"""CREATE TABLE IF NOT EXISTS produtos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT NOT NULL,
+        descricao TEXT,
+        preco REAL NOT NULL CHECK (preco >= 0),
+        estoque INTEGER NOT NULL CHECK (estoque >= 0),
+        categoria TEXT NOT NULL DEFAULT '{domain.CATEGORIA_PADRAO}',
+        -- reservado: faz parte da resposta de /produtos, mas nenhuma regra usa o valor ainda
+        ativo INTEGER NOT NULL DEFAULT 1,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""",
+    f"""CREATE TABLE IF NOT EXISTS usuarios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT NOT NULL,
+        email TEXT NOT NULL,
+        senha TEXT,
+        tipo TEXT NOT NULL DEFAULT '{domain.TIPO_USUARIO_PADRAO}',
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""",
+    f"""CREATE TABLE IF NOT EXISTS pedidos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        usuario_id INTEGER NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
+        status TEXT NOT NULL DEFAULT '{domain.STATUS_INICIAL}',
+        total REAL NOT NULL,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS itens_pedido (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pedido_id INTEGER NOT NULL REFERENCES pedidos (id) ON DELETE RESTRICT,
+        produto_id INTEGER NOT NULL REFERENCES produtos (id) ON DELETE RESTRICT,
+        quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+        preco_unitario REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS ix_itens_pedido_produto ON itens_pedido (produto_id)",
+    "CREATE INDEX IF NOT EXISTS ix_itens_pedido_pedido ON itens_pedido (pedido_id)",
+)
 
 PRODUTOS_SEED = [
     ("Notebook Gamer", "Notebook potente para jogos", 5999.99, 10, "informatica"),
@@ -64,15 +73,17 @@ PRODUTOS_SEED = [
 
 # a senha de cada conta vem do ambiente (SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD)
 USUARIOS_SEED = [
-    ("Admin", "admin@loja.com", "admin"),
-    ("João Silva", "joao@email.com", "cliente"),
-    ("Maria Santos", "maria@email.com", "cliente"),
+    ("Admin", "admin@loja.com", domain.TIPO_ADMIN),
+    ("João Silva", "joao@email.com", domain.TIPO_USUARIO_PADRAO),
+    ("Maria Santos", "maria@email.com", domain.TIPO_USUARIO_PADRAO),
 ]
 
 
 def connect(path):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
+    # no SQLite a checagem de chave estrangeira é ligada por conexão
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
@@ -90,14 +101,19 @@ def connect_readonly(path, tempo_max):
     conn.set_authorizer(_nega_colunas_sensiveis)
     limite = time.monotonic() + tempo_max
     # retorno verdadeiro interrompe a consulta
-    conn.set_progress_handler(lambda: time.monotonic() > limite, 10_000)
+    conn.set_progress_handler(lambda: time.monotonic() > limite, CONSOLE_INTERVALO_CHECAGEM)
     return conn
 
 
 def _senha_seed(tipo, admin_password, user_password):
-    senha = admin_password if tipo == "admin" else user_password
+    senha = admin_password if tipo == domain.TIPO_ADMIN else user_password
     # sem senha configurada a conta fica sem acesso (login sempre falha)
     return generate_password_hash(senha) if senha else None
+
+
+def _cria_schema(conn):
+    for instrucao in SCHEMA:
+        conn.execute(instrucao)
 
 
 def _tabela_vazia(conn, tabela):
@@ -122,8 +138,10 @@ def init_db(path, admin_password="", user_password=""):
     """Cria o schema e popula o banco vazio. Roda uma vez no boot."""
     conn = connect(path)
     try:
+        if migracao.precisa_migrar(conn):
+            migracao.migrar(conn, _cria_schema)
         with conn:
-            conn.executescript(SCHEMA)
+            _cria_schema(conn)
             _garante_email_unico(conn)
             if _tabela_vazia(conn, "produtos"):
                 conn.executemany(

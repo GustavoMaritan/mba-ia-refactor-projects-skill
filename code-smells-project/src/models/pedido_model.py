@@ -1,3 +1,5 @@
+import sqlite3
+
 from src.models import domain
 
 
@@ -5,6 +7,10 @@ class EstoqueInsuficiente(Exception):
     def __init__(self, produto_id):
         super().__init__(produto_id)
         self.produto_id = produto_id
+
+
+class ReferenciaInvalida(Exception):
+    """Usuário ou produto do pedido foi removido durante a gravação."""
 
 
 class PedidoCancelado(Exception):
@@ -16,6 +22,12 @@ class PedidoModel:
         self._db = get_db
 
     def criar(self, usuario_id, itens, total):
+        try:
+            return self._gravar(usuario_id, itens, total)
+        except sqlite3.IntegrityError as erro:
+            raise ReferenciaInvalida from erro
+
+    def _gravar(self, usuario_id, itens, total):
         """Grava pedido, itens e baixa de estoque numa transação só.
 
         itens: lista de dicts com produto_id, quantidade e preco_unitario.
@@ -27,18 +39,18 @@ class PedidoModel:
                 (usuario_id, domain.STATUS_INICIAL, total),
             )
             pedido_id = cur.lastrowid
-            db.executemany(
-                "INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
-                [(pedido_id, item["produto_id"], item["quantidade"], item["preco_unitario"]) for item in itens],
-            )
             for item in itens:
-                # baixa condicional: se outro pedido levou o estoque antes, desfaz tudo
+                # baixa condicional, antes dos itens: se o estoque ou o produto sumiu, desfaz tudo
                 cur = db.execute(
                     "UPDATE produtos SET estoque = estoque - ? WHERE id = ? AND estoque >= ?",
                     (item["quantidade"], item["produto_id"], item["quantidade"]),
                 )
                 if cur.rowcount == 0:
                     raise EstoqueInsuficiente(item["produto_id"])
+            db.executemany(
+                "INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
+                [(pedido_id, item["produto_id"], item["quantidade"], item["preco_unitario"]) for item in itens],
+            )
         return pedido_id
 
     def listar(self, usuario_id=None):

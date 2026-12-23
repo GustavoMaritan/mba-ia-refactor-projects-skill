@@ -1,3 +1,8 @@
+def _escapa_like(termo):
+    """% e _ digitados na busca valem como texto, não como curinga."""
+    return termo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class ProdutoModel:
     def __init__(self, get_db):
         self._db = get_db
@@ -22,15 +27,16 @@ class ProdutoModel:
     def buscar(self, termo=None, categoria=None, preco_min=None, preco_max=None):
         clauses, params = [], []
         if termo:
-            clauses.append("(nome LIKE ? OR descricao LIKE ?)")
-            params += [f"%{termo}%", f"%{termo}%"]
+            clauses.append("(nome LIKE ? ESCAPE '\\' OR descricao LIKE ? ESCAPE '\\')")
+            padrao = f"%{_escapa_like(termo)}%"
+            params += [padrao, padrao]
         if categoria:
             clauses.append("categoria = ?")
             params.append(categoria)
-        if preco_min:
+        if preco_min is not None:
             clauses.append("preco >= ?")
             params.append(preco_min)
-        if preco_max:
+        if preco_max is not None:
             clauses.append("preco <= ?")
             params.append(preco_max)
         where = " AND ".join(clauses) if clauses else "1=1"

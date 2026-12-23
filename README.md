@@ -389,11 +389,21 @@ Depois a skill rodou de novo no `code-smells-project`: relatório em `reports/re
 | 8 cadastros simultâneos com o mesmo e-mail | — → um 201 e sete 400 |
 | 8 cancelamentos simultâneos do mesmo pedido | — → um 200 e sete 409, estoque devolvido uma vez |
 
-Smoke test: 105 chamadas, 63 idênticas, 42 diferenças intencionais (inclui o campo novo `token` no `/login`) e nenhum 5xx (antes 13). Detalhe em `reports/reexecucao-2/code-smells-diff.txt`.
+Com isso aplicado, a skill rodou mais uma vez (`reports/reexecucao-2/audit-project-1-final.md`: C0 · H0 · M4 · L5) e esses 9 findings também foram corrigidos:
+
+| Finding | Como foi resolvido | Onde |
+|---|---|---|
+| 1 — AP10 | chaves estrangeiras com `ON DELETE RESTRICT`, `NOT NULL` e `CHECK`; banco antigo é migrado no boot | `src/database.py`, `src/migracao.py` |
+| 2 — AP15 | corpo até 1 MB (413), pedido até 100 itens, limite na busca e na descrição | `src/config/settings.py`, `src/models/domain.py`, services |
+| 3 — AP15 | preço e estoque com teto, nome em branco recusado, senha com 8 caracteres ou mais em cadastro novo | `src/services/produto_service.py`, `src/services/usuario_service.py` |
+| 4 — AP15 | filtro zero respeitado, login sem diferenciar maiúsculas no e-mail, `%` e `_` como texto na busca, uma regra só para inteiros | `src/models/`, `src/services/conversao.py` |
+| 5 a 8 — LOW | conexão do console injetada, conversor de inteiro único, erro do health traduzido no service, constantes | `src/app.py`, `src/services/`, `src/errors.py`, `src/models/domain.py` |
+| 9 — LOW | coluna `ativo` documentada como reservada (tirá-la mudaria o contrato) | `src/database.py` |
+
+Smoke test: 121 chamadas, 63 idênticas, 58 diferenças intencionais (inclui o campo novo `token` no `/login`) e nenhum 5xx (antes 14). Detalhe em `reports/reexecucao-2/code-smells-diff.txt`.
 
 ### Pendências e limites conhecidos (só MEDIUM/LOW ou decisão de produto)
 
-- **Projeto 1, auditoria final:** com as correções aplicadas a skill rodou mais uma vez (`reports/reexecucao-2/audit-project-1-final.md`): C0 · H0 · M4 · L5. Ficam em aberto, como MEDIUM: schema sem chaves estrangeiras (a integridade é garantida no código), falta de limite de tamanho em algumas entradas, preço sem teto e senha sem tamanho mínimo, e normalização diferente de e-mail e filtros. Os LOW são de organização.
 - **Projeto 1, dados de clientes:** `/usuarios` e `/pedidos/usuario/<id>` continuam só para admin; o token do login hoje serve para criar pedido.
 - **Projeto 3:** `GET /users` ainda lista o e-mail de todos os usuários (contrato original); escrita em tasks e categorias segue aberta (não é gestão de contas); tokens não são revogados ao trocar a senha.
 - **Projeto 2:** comprar com o e-mail de um cliente existente matricula aquela conta (comportamento original; não altera papel, senha nem dados).

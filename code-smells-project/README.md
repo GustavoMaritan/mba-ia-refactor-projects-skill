@@ -43,9 +43,20 @@ Dados de clientes e pedidos seguem restritos ao admin.
 
 Criar o pedido baixa o estoque; mudar o status para `cancelado` devolve as quantidades na mesma transação. `cancelado` é estado final: qualquer troca depois disso responde `409`.
 
+## Limites de entrada
+
+Corpo até `MAX_CONTENT_LENGTH` bytes (padrão 1 MB, acima disso `413`), 100 itens por pedido, busca até 200 caracteres, descrição até 5000, preço e estoque até 1.000.000 e senha com pelo menos 8 caracteres em cadastro novo. Os valores ficam em `src/models/domain.py`.
+
+O campo `ativo` do produto é reservado: aparece na resposta, mas nenhuma regra usa o valor ainda.
+
 ## Banco já existente
 
-No boot, o e-mail passa a ser único (sem diferenciar maiúsculas). Se um banco antigo tiver contas com e-mail repetido, a mais antiga fica com ele e as outras recebem o prefixo `duplicado-<id>-`; nenhuma conta ou pedido é apagado.
+Um `loja.db` criado por versão anterior é migrado no primeiro boot, numa transação só (se falhar, o banco fica como estava). Faça uma cópia do arquivo antes.
+
+- As tabelas ganham chaves estrangeiras, `NOT NULL` e `CHECK`. Preço vazio e estoque negativo viram 0.
+- Item de produto apagado passa a apontar para um "Produto removido"; pedido de conta apagada, para um "Usuário removido".
+- Item sem pedido, sem valores ou com quantidade zero ou negativa vai para a tabela `itens_pedido_invalidos`.
+- E-mail passa a ser único, sem diferenciar maiúsculas. Contas repetidas não são apagadas: a mais antiga fica com o e-mail e as outras recebem o prefixo `duplicado-<id>-`.
 
 ## Console SQL
 
@@ -65,6 +76,7 @@ src/
   app.py                    # create_app(): composition root
   config/settings.py        # configuração via ambiente
   database.py               # conexão por request, schema e seed
+  migracao.py               # leva bancos antigos para o schema atual
   errors.py                 # exceções de domínio
   models/                   # acesso a dados (SQL parametrizado) + constantes de domínio
   services/                 # regras de negócio, transações, notificações

@@ -20,6 +20,8 @@ class Settings:
         self.SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
         # validade do token devolvido pelo login
         self.TOKEN_MAX_AGE = int(os.environ.get("TOKEN_MAX_AGE", "28800"))
+        # tamanho máximo do corpo da requisição, em bytes
+        self.MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", "1048576"))
         self.DEBUG = _env_bool("FLASK_DEBUG")
         self.HOST = os.environ.get("HOST", "127.0.0.1")
         self.PORT = int(os.environ.get("PORT", "5000"))

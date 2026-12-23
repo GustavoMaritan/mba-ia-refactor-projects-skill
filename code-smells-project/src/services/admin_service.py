@@ -1,7 +1,7 @@
 import logging
 
-from src.errors import ValidationError
-from src.models.admin_model import ConsultaInvalida
+from src.errors import HealthCheckError, ValidationError
+from src.models.admin_model import BancoIndisponivel, ConsultaInvalida
 
 logger = logging.getLogger(__name__)
 
@@ -17,10 +17,15 @@ class AdminService:
         self.settings = settings
 
     def health(self):
+        try:
+            contagens = self.admin.contar_registros()
+        except BancoIndisponivel:
+            logger.exception("health check falhou")
+            raise HealthCheckError("banco indisponível")
         return {
             "status": "ok",
             "database": "connected",
-            "counts": self.admin.contar_registros(),
+            "counts": contagens,
             "versao": self.settings.APP_VERSION,
             "ambiente": self.settings.APP_ENV,
         }
