@@ -105,8 +105,9 @@ Phase 2 complete. Proceed with refactoring (Phase 3)? [y/n]
    6. views/routes (só mapeamento URL → controller, serialização da resposta);
    7. middlewares (error handler centralizado, auth de rotas administrativas);
    8. composition root / entry point (app factory com injeção de dependências).
-5. **Preserve o contrato HTTP**: mesmas rotas, métodos, status codes, chaves e formato dos corpos. Exceções permitidas apenas para correções de segurança (ex.: não devolver senha/segredo, bloquear SQL arbitrário, exigir admin para mudar papel ou apagar contas, hash de senha) — liste cada uma no resumo final.
+5. **Preserve o contrato HTTP**: mesmas rotas, métodos, status codes, chaves e formato dos corpos. Exceções permitidas apenas para correções de segurança ou de integridade dos dados (ex.: não devolver senha/segredo, bloquear SQL arbitrário, exigir admin para mudar papel ou apagar contas, hash de senha, recusar com 409 a exclusão de registro com filhos) — liste cada uma no resumo final.
    Segurança vence compatibilidade: manter o contrato **nunca** justifica deixar um CRITICAL/HIGH aberto. Aplique a Recommendation do finding inteira, não só a parte que não muda o contrato.
+   **Quebre cada Recommendation em itens antes de codar**: uma Recommendation com vários pedidos ("transação no service, baixa condicional **e** política para os itens ao deletar produto") vira uma lista com uma linha por pedido, e cada linha precisa de uma mudança no código (`arquivo:linha`). O finding só está resolvido quando todas as linhas estiverem aplicadas.
 6. Remova os arquivos antigos que foram substituídos (nada de código morto duplicado) e atualize o README do projeto com o novo comando de execução se ele mudar.
 7. **Validação** (obrigatória):
    - a app sobe sem erros nem warnings de deprecated;
@@ -114,8 +115,8 @@ Phase 2 complete. Proceed with refactoring (Phase 3)? [y/n]
    - toda diferença precisa ser uma correção documentada; caso contrário, corrija e valide de novo;
    - **gate de CRITICAL/HIGH** — para cada finding CRITICAL/HIGH do relatório da Fase 2:
      1. refaça a varredura dos sinais do catálogo nos arquivos novos;
-     2. confira item a item que a Recommendation foi aplicada por completo (ex.: colocar token num console SQL que ainda aceita escrita **não** fecha o AP04; validar o valor de `role` sem checar quem está pedindo **não** fecha o AP04);
-     3. se o finding descreve um ataque (SQL injection, criar admin, apagar conta, ler segredo), repita a chamada contra a app nova e veja falhar — use a lista de verificação da transformação no playbook;
+     2. confira item a item que a Recommendation foi aplicada por completo (ex.: colocar token num console SQL que ainda aceita escrita **não** fecha o AP04; validar o valor de `role` sem checar quem está pedindo **não** fecha o AP04; pôr transação na criação do pedido e deixar o `DELETE` do produto sem política para os itens **não** fecha o AP10);
+     3. se o finding descreve um ataque (SQL injection, criar admin, apagar conta, ler segredo), repita a chamada contra a app nova e veja falhar — use a lista de verificação da transformação no playbook; se descreve inconsistência de dados (órfãos, escrita parcial), reproduza o cenário e confira o banco depois;
      4. algum continua aberto → volte ao passo 4, corrija e valide tudo de novo.
    - pare os processos que você subiu.
 8. **A Fase 3 não termina com CRITICAL/HIGH pendente.** "Fora do escopo", "mantido por compatibilidade" e TODO no código não são motivos aceitos. Se um deles só puder ser resolvido com uma decisão do usuário (ex.: introduzir um sistema de autenticação inteiro), pare antes do resumo final, explique o finding, as opções e o impacto no contrato, e pergunte. Não imprima o bloco abaixo como concluído enquanto isso não for resolvido.
@@ -130,6 +131,7 @@ PHASE 3: REFACTORING COMPLETE
 
 ## Findings resolved
 <ID — como foi resolvido>   (um por linha; só MEDIUM/LOW podem ficar pendentes, com o motivo)
+  - <item da Recommendation> — <arquivo:linha>   (CRITICAL/HIGH: um por item, nenhum sem local)
 
 ## Security checks
 <ataque/chamada — resultado antes → depois>   (um por finding CRITICAL/HIGH que descreve ataque)

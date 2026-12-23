@@ -1,6 +1,12 @@
+import sqlite3
+
 from src.models import domain
 
 PUBLIC_COLUMNS = "id, nome, email, tipo, criado_em"
+
+
+class EmailDuplicado(Exception):
+    """O índice único de e-mail recusou o cadastro."""
 
 
 class UsuarioModel:
@@ -18,11 +24,10 @@ class UsuarioModel:
         return dict(row) if row else None
 
     def buscar_credenciais(self, email):
-        # o schema não tem UNIQUE em email, então pode vir mais de um
-        rows = self._db().execute(
-            "SELECT id, nome, email, tipo, senha FROM usuarios WHERE email = ? ORDER BY id", (email,)
-        ).fetchall()
-        return [dict(r) for r in rows]
+        row = self._db().execute(
+            "SELECT id, nome, email, tipo, senha FROM usuarios WHERE email = ?", (email,)
+        ).fetchone()
+        return dict(row) if row else None
 
     def existe(self, usuario_id):
         return self._db().execute("SELECT 1 FROM usuarios WHERE id = ?", (usuario_id,)).fetchone() is not None
@@ -33,12 +38,13 @@ class UsuarioModel:
 
     def criar(self, nome, email, senha_hash, tipo=domain.TIPO_USUARIO_PADRAO):
         db = self._db()
-        with db:
-            cur = db.execute(
-                "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
-                (nome, email, senha_hash, tipo),
-            )
+        try:
+            with db:
+                cur = db.execute(
+                    "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
+                    (nome, email, senha_hash, tipo),
+                )
+        except sqlite3.IntegrityError as erro:
+            # dois cadastros simultâneos: a consulta prévia passa nos dois, o índice barra o segundo
+            raise EmailDuplicado from erro
         return cur.lastrowid
-
-    def contar(self):
-        return self._db().execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]

@@ -1,6 +1,7 @@
-import sqlite3
+from flask import jsonify
 
-from flask import jsonify, request
+from src.controllers.corpo_json import ler_corpo
+from src.models.admin_model import BancoIndisponivel
 
 
 class AdminController:
@@ -24,7 +25,7 @@ class AdminController:
     def health(self):
         try:
             return jsonify(self.service.health()), 200
-        except sqlite3.Error:
+        except BancoIndisponivel:
             return jsonify({"status": "erro", "detalhes": "banco indisponível"}), 500
 
     def reset_db(self):
@@ -32,8 +33,4 @@ class AdminController:
         return jsonify({"mensagem": "Banco de dados resetado", "sucesso": True}), 200
 
     def executar_query(self):
-        dados = request.get_json(silent=True) or {}
-        sql = dados.get("sql", "")
-        if not sql:
-            return jsonify({"erro": "Query não informada"}), 400
-        return jsonify({"dados": self.service.executar_query(sql), "sucesso": True}), 200
+        return jsonify({"dados": self.service.executar_query(ler_corpo().get("sql", "")), "sucesso": True}), 200

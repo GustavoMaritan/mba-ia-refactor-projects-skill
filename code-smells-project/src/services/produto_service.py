@@ -1,9 +1,27 @@
-from src.errors import NotFoundError, ValidationError
+import math
+
+from src.errors import ConflictError, NotFoundError, ValidationError
 from src.models import domain
 
 
-def _numero(valor):
-    return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+def _preco(valor):
+    """Preço como float finito; None se não for número, NaN ou infinito."""
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return None
+    try:
+        preco = float(valor)
+    except OverflowError:
+        return None
+    return preco if math.isfinite(preco) else None
+
+
+def _estoque(valor):
+    """Estoque como int (5 ou 5.0) que caiba no SQLite; None se não for."""
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    if isinstance(valor, bool) or not isinstance(valor, int) or abs(valor) > domain.INTEIRO_MAX:
+        return None
+    return valor
 
 
 class ProdutoService:
@@ -35,7 +53,9 @@ class ProdutoService:
     def deletar(self, produto_id):
         if not self.produtos.buscar_por_id(produto_id):
             raise NotFoundError("Produto não encontrado")
-        self.produtos.deletar(produto_id)
+        # item de pedido é histórico de venda: produto já vendido não pode sumir
+        if not self.produtos.deletar(produto_id):
+            raise ConflictError("Produto possui pedidos e não pode ser excluído")
 
     def _validar(self, dados):
         # mesma ordem e mensagens da API original; vale para criar e atualizar
@@ -48,15 +68,17 @@ class ProdutoService:
         if "estoque" not in dados:
             raise ValidationError("Estoque é obrigatório")
 
-        nome, preco, estoque = dados["nome"], dados["preco"], dados["estoque"]
+        nome, preco, estoque = dados["nome"], _preco(dados["preco"]), _estoque(dados["estoque"])
         descricao = dados.get("descricao", "")
         categoria = dados.get("categoria", domain.CATEGORIA_PADRAO)
 
         if not isinstance(nome, str):
             raise ValidationError("Nome inválido")
-        if not _numero(preco):
+        if descricao is not None and not isinstance(descricao, str):
+            raise ValidationError("Descrição inválida")
+        if preco is None:
             raise ValidationError("Preço inválido")
-        if not _numero(estoque):
+        if estoque is None:
             raise ValidationError("Estoque inválido")
         if preco < 0:
             raise ValidationError("Preço não pode ser negativo")

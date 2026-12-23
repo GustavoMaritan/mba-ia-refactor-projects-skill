@@ -55,9 +55,13 @@ class ProdutoModel:
             )
 
     def deletar(self, produto_id):
+        """Só apaga produto sem itens de pedido; devolve False quando nada foi apagado."""
         db = self._db()
         with db:
-            db.execute("DELETE FROM produtos WHERE id = ?", (produto_id,))
-
-    def contar(self):
-        return self._db().execute("SELECT COUNT(*) FROM produtos").fetchone()[0]
+            # checagem e exclusão na mesma instrução: nenhum pedido entra entre as duas
+            cur = db.execute(
+                """DELETE FROM produtos
+                   WHERE id = ? AND NOT EXISTS (SELECT 1 FROM itens_pedido WHERE produto_id = ?)""",
+                (produto_id, produto_id),
+            )
+        return cur.rowcount > 0

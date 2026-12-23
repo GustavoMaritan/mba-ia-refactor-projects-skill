@@ -98,7 +98,7 @@ grep -rnE "(query|run|get|all|exec)\(\s*\`[^\`]*\\$\{" --include=*.js --include=
 ## AP10 — Escrita em várias etapas sem transação / integridade · HIGH
 **Sinais:** pedido + itens + baixa de estoque em `execute` separados sem rollback; matrícula + pagamento + auditoria em callbacks sem `BEGIN/COMMIT`; `DELETE` de pai deixando filhos órfãos (o próprio código às vezes admite: "ficaram sujos no banco").
 **Por quê:** falha no meio deixa o banco inconsistente (estoque baixado sem pedido, pagamento sem matrícula).
-**Resolve:** T10 (transação no service) + cascata explícita.
+**Resolve:** T10a (transação no service) + T10b (política explícita para os filhos em cada `DELETE` de pai: bloquear, cascata ou desvincular).
 
 ## AP11 — Configuração insegura de execução · HIGH
 **Sinais:** `debug=True`/`app.config["DEBUG"] = True` junto com `host="0.0.0.0"` (expõe o debugger do Werkzeug = execução remota de código); `CORS(app)` liberando qualquer origem em API com dados sensíveis; porta fixa no código.

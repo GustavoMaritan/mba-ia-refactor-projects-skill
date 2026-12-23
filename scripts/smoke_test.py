@@ -10,6 +10,7 @@ para comparar a execução antes e depois da refatoração.
 """
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -17,6 +18,10 @@ import urllib.request
 VOLATILE_KEYS = {"criado_em", "created_at", "updated_at", "generated_at", "timestamp", "due_date"}
 
 ADMIN_HEADERS = {"X-Admin-Token": os.environ.get("ADMIN_TOKEN", "")}
+
+# "{email}" vira o token devolvido pelo login daquele usuário na mesma execução
+JOAO = {"Authorization": "Bearer {joao@email.com}"}
+MARIA = {"Authorization": "Bearer {maria@email.com}"}
 
 SCENARIOS = {
     "code-smells": [
@@ -44,13 +49,15 @@ SCENARIOS = {
         ("POST", "/login", {"email": "ana@teste.com", "senha": "segredo1"}),
         ("POST", "/login", {"email": "admin@loja.com", "senha": "errada"}),
         ("POST", "/login", {"email": "admin@loja.com"}),
+        ("POST", "/login", {"email": "joao@email.com", "senha": "senha123"}),
+        ("POST", "/login", {"email": "maria@email.com", "senha": "senha123"}),
         # tentativa de SQL injection no login (original deixa entrar)
         ("POST", "/login", {"email": "admin@loja.com' --", "senha": "x"}),
-        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 1, "quantidade": 1}, {"produto_id": 2, "quantidade": 2}]}),
-        ("POST", "/pedidos", {"usuario_id": 3, "itens": [{"produto_id": 3, "quantidade": 1}]}),
-        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 6, "quantidade": 999}]}),
-        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 999, "quantidade": 1}]}),
-        ("POST", "/pedidos", {"usuario_id": 2, "itens": []}),
+        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 1, "quantidade": 1}, {"produto_id": 2, "quantidade": 2}]}, JOAO),
+        ("POST", "/pedidos", {"usuario_id": 3, "itens": [{"produto_id": 3, "quantidade": 1}]}, MARIA),
+        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 6, "quantidade": 999}]}, JOAO),
+        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 999, "quantidade": 1}]}, JOAO),
+        ("POST", "/pedidos", {"usuario_id": 2, "itens": []}, JOAO),
         ("GET", "/pedidos", None, ADMIN_HEADERS),
         ("GET", "/pedidos/usuario/2", None, ADMIN_HEADERS),
         ("PUT", "/pedidos/1/status", {"status": "aprovado"}, ADMIN_HEADERS),
@@ -60,13 +67,18 @@ SCENARIOS = {
         ("GET", "/produtos/busca?q=%27%20OR%20%271%27%3D%271", None),
         ("DELETE", "/produtos/11", None, ADMIN_HEADERS),
         ("DELETE", "/produtos/999", None, ADMIN_HEADERS),
+        # produto com pedido: exclusão recusada, produto e itens continuam lá
+        ("DELETE", "/produtos/1", None, ADMIN_HEADERS),
+        ("GET", "/produtos/1", None),
+        ("GET", "/pedidos/usuario/2", None, ADMIN_HEADERS),
+        ("POST", "/admin/query", {"sql": "SELECT COUNT(*) AS itens_orfaos FROM itens_pedido i LEFT JOIN produtos p ON p.id = i.produto_id WHERE p.id IS NULL"}, ADMIN_HEADERS),
         ("POST", "/admin/query", {"sql": "SELECT COUNT(*) AS n FROM produtos"}, ADMIN_HEADERS),
         # entradas inválidas (antes: 500 ou sucesso falso)
         ("POST", "/usuarios", {"nome": "Num", "email": "num@teste.com", "senha": 123456}),
         ("POST", "/usuarios", {"nome": "Sem arroba", "email": "invalido", "senha": "segredo1"}),
         ("POST", "/usuarios", {"nome": "Ana Dup", "email": "ana@teste.com", "senha": "outra123"}),
         ("POST", "/login", {"email": "ana@teste.com", "senha": 123}),
-        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": [1], "quantidade": 1}]}),
+        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": [1], "quantidade": 1}]}, JOAO),
         ("PUT", "/pedidos/999/status", {"status": "aprovado"}, ADMIN_HEADERS),
         # ataques: leitura de dados de clientes e do financeiro sem token
         ("GET", "/usuarios", None),
@@ -88,8 +100,48 @@ SCENARIOS = {
         ("DELETE", "/produtos/2", None),
         ("PUT", "/pedidos/1/status", {"status": "entregue"}),
         ("POST", "/admin/reset-db", None),
+        # ataques: pedido sem login, com token inválido e em nome de outro usuário
+        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 4, "quantidade": 1}]}),
+        ("POST", "/pedidos", {"usuario_id": 2, "itens": [{"produto_id": 4, "quantidade": 1}]}, {"Authorization": "Bearer invalido"}),
+        ("POST", "/pedidos", {"usuario_id": 3, "itens": [{"produto_id": 4, "quantidade": 1}]}, JOAO),
+        ("GET", "/produtos/4", None),
+        ("POST", "/pedidos", {"itens": [{"produto_id": 5, "quantidade": 1}]}, JOAO),
+        # ataques: hash de senha pelo console SQL
+        ("POST", "/admin/query", {"sql": "SELECT email, senha FROM usuarios"}, ADMIN_HEADERS),
+        ("POST", "/admin/query", {"sql": "SELECT * FROM usuarios"}, ADMIN_HEADERS),
+        ("POST", "/admin/query", {"sql": "WITH u AS (SELECT senha AS x FROM usuarios) SELECT substr(x, 1, 6) AS y FROM u"}, ADMIN_HEADERS),
+        ("POST", "/admin/query", {"sql": "SELECT id, email FROM usuarios"}, ADMIN_HEADERS),
+        # cancelamento devolve o estoque uma vez só e é estado final
+        ("GET", "/produtos/3", None),
+        ("PUT", "/pedidos/2/status", {"status": "cancelado"}, ADMIN_HEADERS),
+        ("GET", "/produtos/3", None),
+        ("PUT", "/pedidos/2/status", {"status": "cancelado"}, ADMIN_HEADERS),
+        ("PUT", "/pedidos/2/status", {"status": "aprovado"}, ADMIN_HEADERS),
+        ("GET", "/produtos/3", None),
+        # corpo JSON que não é objeto
+        ("POST", "/login", [1]),
+        ("POST", "/usuarios", [1]),
+        ("POST", "/pedidos", [1], JOAO),
+        ("PUT", "/pedidos/1/status", [1], ADMIN_HEADERS),
+        ("POST", "/admin/query", [1], ADMIN_HEADERS),
+        ("POST", "/produtos", ["nome", "preco", "estoque"], ADMIN_HEADERS),
+        # valores que o banco não guarda
+        ("POST", "/produtos", {"nome": "Produto", "preco": 1, "estoque": 1, "descricao": ["x"]}, ADMIN_HEADERS),
+        ("POST", "/produtos", {"nome": "Produto", "preco": 1, "estoque": 10 ** 20}, ADMIN_HEADERS),
+        ("POST", "/produtos", {"nome": "Produto", "preco": 1, "estoque": 1.5}, ADMIN_HEADERS),
+        ("POST", "/produtos", {"nome": "Produto", "preco": float("nan"), "estoque": 1}, ADMIN_HEADERS),
+        ("POST", "/produtos", {"nome": "Produto", "preco": 10 ** 400, "estoque": 1}, ADMIN_HEADERS),
+        ("POST", "/usuarios", {"nome": "\ud800", "email": "sur@teste.com", "senha": "segredo1"}),
+        ("POST", "/pedidos", {"usuario_id": "\u00b2", "itens": [{"produto_id": 5, "quantidade": 1}]}, JOAO),
+        ("POST", "/pedidos", {"itens": [{"produto_id": "\u00b2", "quantidade": 1}]}, JOAO),
+        ("GET", "/produtos/99999999999999999999", None),
+        ("GET", "/produtos/busca?preco_min=nan", None),
+        ("POST", "/admin/query", {"sql": "SELECT x'00ff' AS b"}, ADMIN_HEADERS),
+        # erros HTTP no mesmo formato dos demais
+        ("GET", "/rota-que-nao-existe", None),
+        ("PATCH", "/produtos", None),
         # pedido para usuário inexistente
-        ("POST", "/pedidos", {"usuario_id": 999, "itens": [{"produto_id": 3, "quantidade": 1}]}),
+        ("POST", "/pedidos", {"usuario_id": 999, "itens": [{"produto_id": 3, "quantidade": 1}]}, JOAO),
         ("POST", "/admin/reset-db", None, ADMIN_HEADERS),
         ("GET", "/health", None),
     ],
@@ -212,12 +264,25 @@ def call(base_url, method, path, body, headers=None):
     return status, parsed
 
 
+def with_token(value, tokens):
+    match = re.fullmatch(r"Bearer \{(.+)\}", value)
+    if not match:
+        return value
+    token = tokens.get(match.group(1))
+    return f"Bearer {token}" if token else ""
+
+
 def run(project, base_url, out=None):
     results = []
+    tokens = {}
     for step in SCENARIOS[project]:
         method, path, body = step[:3]
         headers = step[3] if len(step) > 3 else None
+        headers = {k: with_token(v, tokens) for k, v in (headers or {}).items()}
         status, parsed = call(base_url, method, path, body, headers)
+        if path == "/login" and isinstance(parsed, dict) and "token" in parsed:
+            tokens[body["email"]] = parsed["token"]
+            parsed["token"] = "<token>"
         results.append({"req": f"{method} {path}", "status": status, "body": parsed})
         print(f"{status}  {method} {path}")
     if out:

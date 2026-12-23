@@ -1,5 +1,7 @@
 import logging
 
+from src.models import domain
+
 logger = logging.getLogger(__name__)
 
 
@@ -12,7 +14,7 @@ class NotificationService:
         logger.info("push: novo pedido recebido pelo sistema")
 
     def status_alterado(self, pedido_id, status):
-        if status == "aprovado":
+        if status == domain.STATUS_APROVADO:
             logger.info("pedido %s aprovado, preparar envio", pedido_id)
-        elif status == "cancelado":
-            logger.info("pedido %s cancelado, devolver estoque", pedido_id)
+        elif status == domain.STATUS_CANCELADO:
+            logger.info("pedido %s cancelado, estoque devolvido", pedido_id)

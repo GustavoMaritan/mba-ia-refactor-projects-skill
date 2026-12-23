@@ -1,7 +1,9 @@
 import hmac
 from functools import wraps
 
-from flask import current_app, jsonify, request
+from flask import current_app, g, request
+
+from src.errors import ForbiddenError, UnauthorizedError
 
 
 def is_admin_request():
@@ -21,7 +23,22 @@ def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if not is_admin_request():
-            return jsonify({"erro": "Acesso negado"}), 403
+            raise ForbiddenError("Acesso negado")
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def login_required(fn):
+    """Exige `Authorization: Bearer <token>` do login e guarda o dono em g.usuario_id."""
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        esquema, _, token = request.headers.get("Authorization", "").partition(" ")
+        usuario_id = current_app.extensions["tokens"].ler(token.strip()) if esquema.lower() == "bearer" else None
+        if usuario_id is None:
+            raise UnauthorizedError("Faça login para continuar")
+        g.usuario_id = usuario_id
         return fn(*args, **kwargs)
 
     return wrapper

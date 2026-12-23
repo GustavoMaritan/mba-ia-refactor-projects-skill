@@ -27,11 +27,29 @@ As rotas da coluna "Admin" exigem o header `X-Admin-Token` igual a `ADMIN_TOKEN`
 | `GET /`, `GET /health` | `POST/PUT/DELETE /produtos` |
 | `GET /produtos`, `/produtos/busca`, `/produtos/<id>` | `GET /usuarios`, `GET /usuarios/<id>` |
 | `POST /usuarios`, `POST /login` | `GET /pedidos`, `GET /pedidos/usuario/<id>`, `PUT /pedidos/<id>/status` |
-| `POST /pedidos` | `GET /relatorios/vendas`, `POST /admin/reset-db`, `POST /admin/query` |
+| | `GET /relatorios/vendas`, `POST /admin/reset-db`, `POST /admin/query` |
 
-A API não tem sessão de usuário, então dados de clientes e pedidos ficam restritos ao admin.
+`POST /pedidos` exige login: o `token` devolvido por `POST /login` vai no header `Authorization: Bearer <token>`. O pedido é criado para o dono do token; `usuario_id` no body é opcional e, se vier diferente, a resposta é `403`. Sem token, ou com token inválido ou vencido, a resposta é `401`.
 
-`POST /admin/query` é somente leitura: aceita uma única consulta `SELECT` (ou `WITH ... SELECT`), executada numa conexão SQLite aberta em modo read-only. Qualquer outra instrução responde `400`.
+O token é assinado com `SECRET_KEY` e vale `TOKEN_MAX_AGE` segundos (padrão 8 h). Defina `SECRET_KEY` no ambiente: sem ela a chave é aleatória e os tokens param de valer quando a API reinicia.
+
+Dados de clientes e pedidos seguem restritos ao admin.
+
+## Exclusão de produto
+
+`DELETE /produtos/<id>` só apaga produto que nunca foi vendido. Se houver itens de pedido apontando para ele, responde `409 {"erro": "Produto possui pedidos e não pode ser excluído"}` e nada muda, para o histórico de vendas não ficar com itens órfãos.
+
+## Pedidos e estoque
+
+Criar o pedido baixa o estoque; mudar o status para `cancelado` devolve as quantidades na mesma transação. `cancelado` é estado final: qualquer troca depois disso responde `409`.
+
+## Banco já existente
+
+No boot, o e-mail passa a ser único (sem diferenciar maiúsculas). Se um banco antigo tiver contas com e-mail repetido, a mais antiga fica com ele e as outras recebem o prefixo `duplicado-<id>-`; nenhuma conta ou pedido é apagado.
+
+## Console SQL
+
+`POST /admin/query` é somente leitura: aceita uma única consulta `SELECT` (ou `WITH ... SELECT`), executada numa conexão SQLite aberta em modo read-only. Qualquer outra instrução responde `400`, assim como ler `usuarios.senha` (inclusive via `SELECT *`), passar de 5 segundos ou devolver mais de 1000 linhas.
 
 ```bash
 curl -X POST http://127.0.0.1:5000/admin/query \

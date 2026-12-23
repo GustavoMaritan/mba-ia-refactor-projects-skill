@@ -13,7 +13,7 @@ Transformações concretas, cada uma com antes/depois em Python e JavaScript. Ap
 | T7 | Composition root / injeção de dependência | AP08, AP09 |
 | T8 | Eliminar N+1 | AP13 |
 | T9 | Hash de senha seguro | AP05 |
-| T10 | Transação em escrita multi-etapas | AP10 |
+| T10 | Transação em escrita multi-etapas e exclusão de pai com filhos | AP10 |
 | T11 | Substituir APIs deprecated | AP17 |
 | T12 | Callbacks → async/await | AP12 |
 | T13 | Constantes nomeadas | AP19 |
@@ -289,6 +289,7 @@ def update(self, user_id, data, as_admin=False):
 bp.add_url_rule('/users/<int:user_id>', 'delete_user', admin_required(c.delete), methods=['DELETE'])
 ```
 Alteração de dados de **outro** usuário (e-mail, senha) também exige identidade: com um token de sessão real, só o próprio usuário ou admin; sem sistema de sessão no projeto, restringir a admin. Se o login devolve um token falso/previsível, troque por um token assinado (`itsdangerous`/`jsonwebtoken` com a `SECRET_KEY`) mantendo a mesma chave no JSON de resposta.
+O mesmo vale para **criar** registro em nome de alguém (pedido, matrícula): o dono vem do token, nunca do `usuario_id` do body; id divergente → 403.
 
 **(c) Console SQL** — preferir remover a rota. Se ela fizer parte do contrato, deixar somente leitura:
 
@@ -312,8 +313,9 @@ def executar_query(self, sql):
 ```
 JS: mesma checagem de prefixo + `new sqlite3.Database(path, sqlite3.OPEN_READONLY)` (ou usuário de banco só com `SELECT` em Postgres/MySQL).
 A conexão read-only é a garantia; a checagem de prefixo só melhora a mensagem de erro.
+Só leitura ainda expõe segredo: negue as colunas sensíveis (`conn.set_authorizer` no sqlite3, `GRANT` por coluna em Postgres/MySQL) e limite tempo e linhas.
 
-**Verificação (Fase 3, passo 7):** repetir o ataque descrito no finding e ver que ele falha — `POST /users` com `role: admin` sem token → 403; `PUT` de `role` sem token → 403; `DELETE /users/1` sem token → 403; `/admin/query` com `DELETE FROM ...` mesmo com token → 400 e dados intactos.
+**Verificação (Fase 3, passo 7):** repetir o ataque descrito no finding e ver que ele falha — `POST /users` com `role: admin` sem token → 403; `PUT` de `role` sem token → 403; `DELETE /users/1` sem token → 403; `/admin/query` com `DELETE FROM ...` mesmo com token → 400 e dados intactos; `SELECT` da coluna de senha → 400; criar pedido sem token → 401 e em nome de outro usuário → 403.
 
 ## T7 — Composition root / injeção de dependência
 
@@ -413,7 +415,9 @@ function hashPassword(pwd) {
 ```
 Nunca aceite senha padrão fixa: gere uma aleatória ou exija o campo.
 
-## T10 — Transação em escrita multi-etapas
+## T10 — Transação em escrita multi-etapas e exclusão de pai com filhos
+
+### T10a — Transação
 
 **Python — antes**: `INSERT pedidos`, `INSERT itens`, `UPDATE estoque` e só um `commit()` no fim, sem rollback.
 **Python — depois**
@@ -431,6 +435,55 @@ await db.transaction(async () => {
   await db.run('INSERT INTO payments (enrollment_id, amount, status) VALUES (?, ?, ?)', [enrollmentId, price, 'PAID']);
 });
 ```
+
+### T10b — Exclusão de registro pai com filhos
+
+Todo `DELETE` de uma tabela referenciada por outra precisa de uma **política explícita** para os filhos. Liste as tabelas que guardam o id do pai (`<pai>_id`) e escolha uma por relação:
+
+| Política | Quando usar | Exemplo |
+|---|---|---|
+| **Bloquear** (409) | o filho é histórico ou registro financeiro e precisa do pai | produto com itens de pedido |
+| **Cascata** | o filho não existe sem o pai e pode sumir junto | usuário → matrículas → pagamentos |
+| **Desvincular** (`NULL`) | o filho continua válido sem o pai | categoria → tasks |
+
+A checagem ou o tratamento dos filhos e o `DELETE` do pai ficam na mesma transação (ou na mesma instrução). Não dependa só da FK: o SQLite não aplica `FOREIGN KEY` por padrão.
+
+**Python — antes**: apaga o pai e deixa `itens_pedido.produto_id` apontando para um registro inexistente.
+```python
+def deletar(self, produto_id):
+    db.execute("DELETE FROM produtos WHERE id = ?", (produto_id,))
+```
+**Python — depois (bloquear)**
+```python
+# model: checagem e exclusão numa instrução só, sem janela para um pedido novo entre as duas
+def deletar(self, produto_id):
+    with db:
+        cur = db.execute(
+            "DELETE FROM produtos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM itens_pedido WHERE produto_id = ?)",
+            (produto_id, produto_id),
+        )
+    return cur.rowcount > 0
+
+# service: traduz a política para erro de domínio
+if not self.produtos.deletar(produto_id):
+    raise ConflictError("Produto possui pedidos e não pode ser excluído")   # 409
+```
+**Python — depois (desvincular, SQLAlchemy)**
+```python
+db.session.execute(db.update(Task).where(Task.category_id == category_id).values(category_id=None))
+db.session.delete(category)
+db.session.commit()
+```
+**JS — depois (cascata)**
+```js
+await db.transaction(async () => {
+  await db.run('DELETE FROM payments WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)', [userId]);
+  await db.run('DELETE FROM enrollments WHERE user_id = ?', [userId]);
+  await db.run('DELETE FROM users WHERE id = ?', [userId]);
+});
+```
+
+**Verificação (Fase 3, passo 7):** para cada `DELETE` de pai, crie pai + filho, chame a exclusão e confira os dois lados: a resposta segue a política escolhida e nenhuma linha filha aponta para um pai inexistente (`SELECT COUNT(*) FROM filhos f LEFT JOIN pais p ON p.id = f.pai_id WHERE f.pai_id IS NOT NULL AND p.id IS NULL` → 0). Confira também que um pai sem filhos continua sendo apagado.
 
 ## T11 — Substituir APIs deprecated
 

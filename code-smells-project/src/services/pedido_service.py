@@ -1,19 +1,20 @@
-from src.errors import BusinessRuleError, NotFoundError, ValidationError
+from src.errors import BusinessRuleError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from src.models import domain
-from src.models.pedido_model import EstoqueInsuficiente
+from src.models.pedido_model import EstoqueInsuficiente, PedidoCancelado
+
+
+ID_DIGITOS_MAX = len(str(domain.INTEIRO_MAX))
 
 
 def _id_inteiro(valor):
     """Converte o id vindo do JSON (1, 1.0 ou "1") para int; None se não for um id."""
-    if isinstance(valor, bool):
-        return None
-    if isinstance(valor, int):
-        return valor
     if isinstance(valor, float) and valor.is_integer():
-        return int(valor)
-    if isinstance(valor, str) and valor.strip().isdigit():
-        return int(valor.strip())
-    return None
+        valor = int(valor)
+    elif isinstance(valor, str) and valor.strip().isdecimal() and len(valor.strip()) <= ID_DIGITOS_MAX:
+        valor = int(valor.strip())
+    if isinstance(valor, bool) or not isinstance(valor, int) or abs(valor) > domain.INTEIRO_MAX:
+        return None
+    return valor
 
 
 class PedidoService:
@@ -23,16 +24,17 @@ class PedidoService:
         self.usuarios = usuarios
         self.notifier = notifier
 
-    def criar(self, usuario_id, itens):
-        if not usuario_id:
-            raise ValidationError("Usuario ID é obrigatório")
+    def criar(self, usuario, itens, usuario_informado=None):
+        """`usuario` vem do token; `usuario_informado` é o usuario_id do body, aceito só se for o mesmo."""
+        if usuario_informado is not None and _id_inteiro(usuario_informado) != usuario:
+            raise ForbiddenError("Não é permitido criar pedido para outro usuário")
         if not itens:
             raise ValidationError("Pedido deve ter pelo menos 1 item")
         if not isinstance(itens, list):
             raise ValidationError("Item inválido")
-        usuario = _id_inteiro(usuario_id)
-        if usuario is None or not self.usuarios.existe(usuario):
-            raise BusinessRuleError(f"Usuário {usuario_id} não encontrado", sucesso=False)
+        if not self.usuarios.existe(usuario):
+            # conta removida depois do login
+            raise UnauthorizedError("Faça login para continuar")
 
         # todos os produtos do pedido numa consulta só
         produtos = self.produtos.buscar_por_ids(
@@ -76,7 +78,11 @@ class PedidoService:
     def atualizar_status(self, pedido_id, status):
         if status not in domain.STATUS_PEDIDO:
             raise ValidationError("Status inválido")
-        if not self.pedidos.atualizar_status(pedido_id, status):
+        try:
+            encontrado = self.pedidos.atualizar_status(pedido_id, status)
+        except PedidoCancelado:
+            raise ConflictError("Pedido cancelado não pode mudar de status")
+        if not encontrado:
             raise NotFoundError("Pedido não encontrado")
         self.notifier.status_alterado(pedido_id, status)
 

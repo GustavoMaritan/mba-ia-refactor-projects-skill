@@ -5,6 +5,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.errors import NotFoundError, UnauthorizedError, ValidationError
 from src.models import domain
+from src.models.usuario_model import EmailDuplicado
 
 logger = logging.getLogger(__name__)
 
@@ -40,16 +41,19 @@ class UsuarioService:
             raise ValidationError("Nome muito longo")
         if self.usuarios.email_em_uso(email):
             raise ValidationError("Email já cadastrado")
-        usuario_id = self.usuarios.criar(nome, email, generate_password_hash(senha), domain.TIPO_USUARIO_PADRAO)
+        try:
+            usuario_id = self.usuarios.criar(nome, email, generate_password_hash(senha), domain.TIPO_USUARIO_PADRAO)
+        except EmailDuplicado:
+            raise ValidationError("Email já cadastrado")
         logger.info("usuário criado: id=%s", usuario_id)
         return usuario_id
 
     def autenticar(self, email, senha):
         if not email or not senha or not _texto(email, senha):
             raise ValidationError("Email e senha são obrigatórios")
-        for usuario in self.usuarios.buscar_credenciais(email):
-            if usuario["senha"] and check_password_hash(usuario["senha"], senha):
-                logger.info("login ok: id=%s", usuario["id"])
-                return {k: usuario[k] for k in ("id", "nome", "email", "tipo")}
+        usuario = self.usuarios.buscar_credenciais(email)
+        if usuario and usuario["senha"] and check_password_hash(usuario["senha"], senha):
+            logger.info("login ok: id=%s", usuario["id"])
+            return {k: usuario[k] for k in ("id", "nome", "email", "tipo")}
         logger.info("login falhou")
         raise UnauthorizedError("Email ou senha inválidos", sucesso=False)

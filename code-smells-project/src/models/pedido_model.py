@@ -7,6 +7,10 @@ class EstoqueInsuficiente(Exception):
         self.produto_id = produto_id
 
 
+class PedidoCancelado(Exception):
+    """Cancelado é estado final: o estoque já voltou."""
+
+
 class PedidoModel:
     def __init__(self, get_db):
         self._db = get_db
@@ -67,11 +71,30 @@ class PedidoModel:
         return [dict(p) | {"itens": por_pedido.get(p["id"], [])} for p in pedidos]
 
     def atualizar_status(self, pedido_id, status):
-        """Devolve False quando o pedido não existe."""
+        """Troca o status; ao cancelar, devolve o estoque na mesma transação.
+
+        Devolve False quando o pedido não existe. Pedido cancelado não volta para outro
+        status, e cancelar de novo é recusado, para o estoque não ser devolvido duas vezes.
+        """
         db = self._db()
         with db:
-            cur = db.execute("UPDATE pedidos SET status = ? WHERE id = ?", (status, pedido_id))
-        return cur.rowcount > 0
+            cur = db.execute(
+                "UPDATE pedidos SET status = ? WHERE id = ? AND status <> ?",
+                (status, pedido_id, domain.STATUS_CANCELADO),
+            )
+            if cur.rowcount == 0:
+                if db.execute("SELECT 1 FROM pedidos WHERE id = ?", (pedido_id,)).fetchone():
+                    raise PedidoCancelado
+                return False
+            if status == domain.STATUS_CANCELADO:
+                db.execute(
+                    """UPDATE produtos SET estoque = estoque + (
+                           SELECT SUM(i.quantidade) FROM itens_pedido i
+                           WHERE i.pedido_id = ? AND i.produto_id = produtos.id)
+                       WHERE id IN (SELECT produto_id FROM itens_pedido WHERE pedido_id = ?)""",
+                    (pedido_id, pedido_id),
+                )
+        return True
 
     def resumo_vendas(self):
         row = self._db().execute(
@@ -84,6 +107,3 @@ class PedidoModel:
             (domain.STATUS_PENDENTE, domain.STATUS_APROVADO, domain.STATUS_CANCELADO),
         ).fetchone()
         return dict(row)
-
-    def contar(self):
-        return self._db().execute("SELECT COUNT(*) FROM pedidos").fetchone()[0]

@@ -1,0 +1,155 @@
+DIFERENTE  POST /login
+   antes : {"dados": {"email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "mensagem": "Login OK", "sucesso": true}
+   depois: {"dados": {"email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "mensagem": "Login OK", "sucesso": true, "token": "<token>"}
+DIFERENTE  POST /login
+   antes : {"dados": {"email": "ana@teste.com", "id": 4, "nome": "Ana Teste", "tipo": "cliente"}, "mensagem": "Login OK", "sucesso": true}
+   depois: {"dados": {"email": "ana@teste.com", "id": 4, "nome": "Ana Teste", "tipo": "cliente"}, "mensagem": "Login OK", "sucesso": true, "token": "<token>"}
+DIFERENTE  POST /login
+   antes : {"dados": {"email": "joao@email.com", "id": 2, "nome": "João Silva", "tipo": "cliente"}, "mensagem": "Login OK", "sucesso": true}
+   depois: {"dados": {"email": "joao@email.com", "id": 2, "nome": "João Silva", "tipo": "cliente"}, "mensagem": "Login OK", "sucesso": true, "token": "<token>"}
+DIFERENTE  POST /login
+   antes : {"dados": {"email": "maria@email.com", "id": 3, "nome": "Maria Santos", "tipo": "cliente"}, "mensagem": "Login OK", "sucesso": true}
+   depois: {"dados": {"email": "maria@email.com", "id": 3, "nome": "Maria Santos", "tipo": "cliente"}, "mensagem": "Login OK", "sucesso": true, "token": "<token>"}
+DIFERENTE  DELETE /produtos/1
+   status: 200 -> 409
+   antes : {"mensagem": "Produto deletado", "sucesso": true}
+   depois: {"erro": "Produto possui pedidos e não pode ser excluído"}
+DIFERENTE  GET /produtos/1
+   status: 404 -> 200
+   antes : {"erro": "Produto não encontrado", "sucesso": false}
+   depois: {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Notebook potente para jogos", "estoque": 9, "id": 1, "nome": "Notebook Gamer", "preco": 5999.99}, "sucesso": true}
+DIFERENTE  GET /pedidos/usuario/2
+   antes : {"dados": [{"criado_em": "<ts>", "id": 1, "itens": [{"preco_unitario": 5999.99, "produto_id": 1, "produto_nome": "Desconhecido", "quantidade": 1}, {"preco_unitario": 89.9, "produto_id": 2, "produto_nome": "Mouse Wireless", "quantidade": 2}], "status": "aprovado", "total": 6179.79, "usuario_id": 2}],
+   depois: {"dados": [{"criado_em": "<ts>", "id": 1, "itens": [{"preco_unitario": 5999.99, "produto_id": 1, "produto_nome": "Notebook Gamer", "quantidade": 1}, {"preco_unitario": 89.9, "produto_id": 2, "produto_nome": "Mouse Wireless", "quantidade": 2}], "status": "aprovado", "total": 6179.79, "usuario_id": 2}
+DIFERENTE  POST /admin/query
+   antes : {"dados": [{"itens_orfaos": 1}], "sucesso": true}
+   depois: {"dados": [{"itens_orfaos": 0}], "sucesso": true}
+DIFERENTE  POST /admin/query
+   antes : {"dados": [{"n": 9}], "sucesso": true}
+   depois: {"dados": [{"n": 10}], "sucesso": true}
+DIFERENTE  POST /admin/query
+   antes : {"dados": [{"itens": 3, "menor_preco": 59.9, "produtos": 9, "usuarios": 4}], "sucesso": true}
+   depois: {"dados": [{"itens": 3, "menor_preco": 59.9, "produtos": 10, "usuarios": 4}], "sucesso": true}
+DIFERENTE  POST /pedidos
+   status: 201 -> 401
+   antes : {"dados": {"pedido_id": 3, "total": 1899.9}, "mensagem": "Pedido criado com sucesso", "sucesso": true}
+   depois: {"erro": "Faça login para continuar"}
+DIFERENTE  POST /pedidos
+   status: 201 -> 401
+   antes : {"dados": {"pedido_id": 4, "total": 1899.9}, "mensagem": "Pedido criado com sucesso", "sucesso": true}
+   depois: {"erro": "Faça login para continuar"}
+DIFERENTE  POST /pedidos
+   status: 201 -> 403
+   antes : {"dados": {"pedido_id": 5, "total": 1899.9}, "mensagem": "Pedido criado com sucesso", "sucesso": true}
+   depois: {"erro": "Não é permitido criar pedido para outro usuário"}
+DIFERENTE  GET /produtos/4
+   antes : {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Monitor 27 polegadas 144hz", "estoque": 12, "id": 4, "nome": "Monitor 27''", "preco": 1899.9}, "sucesso": true}
+   depois: {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Monitor 27 polegadas 144hz", "estoque": 15, "id": 4, "nome": "Monitor 27''", "preco": 1899.9}, "sucesso": true}
+DIFERENTE  POST /pedidos
+   status: 400 -> 201
+   antes : {"erro": "Usuario ID é obrigatório"}
+   depois: {"dados": {"pedido_id": 3, "total": 199.9}, "mensagem": "Pedido criado com sucesso", "sucesso": true}
+DIFERENTE  POST /admin/query
+   status: 200 -> 400
+   antes : {"dados": [{"email": "admin@loja.com", "senha": "<hash>"}, {"email": "joao@email.com", "senha": "<hash>"}, {"email": "maria@email.com", "senha": "<hash>"}, {"email": "ana@teste.com", "senha": "<hash>"}], "sucesso": true}
+   depois: {"erro": "Query inválida"}
+DIFERENTE  POST /admin/query
+   status: 200 -> 400
+   antes : {"dados": [{"criado_em": "<ts>", "email": "admin@loja.com", "id": 1, "nome": "Admin", "senha": "<hash>", "tipo": "admin"}, {"criado_em": "<ts>", "email": "joao@email.com", "id": 2, "nome": "João Silva", "senha": "<hash>", "tipo": "cliente"}, {"criado_em": "<ts>", "email": "maria@email.com", "id": 3,
+   depois: {"erro": "Query inválida"}
+DIFERENTE  POST /admin/query
+   status: 200 -> 400
+   antes : {"dados": [{"y": "<hash>"}, {"y": "<hash>"}, {"y": "<hash>"}, {"y": "<hash>"}], "sucesso": true}
+   depois: {"erro": "Query inválida"}
+DIFERENTE  GET /produtos/3
+   antes : {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 29, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+   depois: {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 30, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+DIFERENTE  PUT /pedidos/2/status
+   status: 200 -> 409
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Pedido cancelado não pode mudar de status"}
+DIFERENTE  PUT /pedidos/2/status
+   status: 200 -> 409
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Pedido cancelado não pode mudar de status"}
+DIFERENTE  GET /produtos/3
+   antes : {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 29, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+   depois: {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 30, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+DIFERENTE  POST /login
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /usuarios
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /pedidos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  PUT /pedidos/1/status
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /admin/query
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Descrição inválida"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Estoque inválido"}
+DIFERENTE  POST /produtos
+   status: 201 -> 400
+   antes : {"dados": {"id": 12}, "mensagem": "Produto criado", "sucesso": true}
+   depois: {"erro": "Estoque inválido"}
+DIFERENTE  POST /produtos
+   status: 201 -> 400
+   antes : {"dados": {"id": 13}, "mensagem": "Produto criado", "sucesso": true}
+   depois: {"erro": "Preço inválido"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Preço inválido"}
+DIFERENTE  POST /usuarios
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /pedidos
+   status: 500 -> 403
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Não é permitido criar pedido para outro usuário"}
+DIFERENTE  POST /pedidos
+   antes : {"erro": "Usuario ID é obrigatório"}
+   depois: {"erro": "Produto ² não encontrado", "sucesso": false}
+DIFERENTE  GET /produtos/99999999999999999999
+   status: 500 -> 404
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Rota não encontrada"}
+DIFERENTE  GET /produtos/busca?preco_min=nan
+   status: 200 -> 400
+   antes : {"dados": [], "sucesso": true, "total": 0}
+   depois: {"erro": "preco_min inválido"}
+DIFERENTE  POST /admin/query
+   status: 500 -> 200
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"dados": [{"b": "00ff"}], "sucesso": true}
+DIFERENTE  GET /rota-que-nao-existe
+   antes : "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try agai"
+   depois: {"erro": "Rota não encontrada"}
+DIFERENTE  PATCH /produtos
+   antes : "<!doctype html>\n<html lang=en>\n<title>405 Method Not Allowed</title>\n<h1>Method Not Allowed</h1>\n<p>The method is not allowed for the requested URL.</p>"
+   depois: {"erro": "Método não permitido"}
+DIFERENTE  POST /pedidos
+   status: 400 -> 403
+   antes : {"erro": "Usuário 999 não encontrado", "sucesso": false}
+   depois: {"erro": "Não é permitido criar pedido para outro usuário"}
+-- 63/105 respostas idênticas
