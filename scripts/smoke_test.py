@@ -60,6 +60,11 @@ SCENARIOS = {
         ("GET", "/produtos/busca?q=%27%20OR%20%271%27%3D%271", None),
         ("DELETE", "/produtos/11", None, ADMIN_HEADERS),
         ("DELETE", "/produtos/999", None, ADMIN_HEADERS),
+        # produto com pedido: exclusão recusada, produto e itens continuam lá
+        ("DELETE", "/produtos/1", None, ADMIN_HEADERS),
+        ("GET", "/produtos/1", None),
+        ("GET", "/pedidos/usuario/2", None, ADMIN_HEADERS),
+        ("POST", "/admin/query", {"sql": "SELECT COUNT(*) AS itens_orfaos FROM itens_pedido i LEFT JOIN produtos p ON p.id = i.produto_id WHERE p.id IS NULL"}, ADMIN_HEADERS),
         ("POST", "/admin/query", {"sql": "SELECT COUNT(*) AS n FROM produtos"}, ADMIN_HEADERS),
         # entradas inválidas (antes: 500 ou sucesso falso)
         ("POST", "/usuarios", {"nome": "Num", "email": "num@teste.com", "senha": 123456}),

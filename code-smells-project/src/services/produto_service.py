@@ -1,4 +1,4 @@
-from src.errors import NotFoundError, ValidationError
+from src.errors import ConflictError, NotFoundError, ValidationError
 from src.models import domain
 
 
@@ -35,7 +35,9 @@ class ProdutoService:
     def deletar(self, produto_id):
         if not self.produtos.buscar_por_id(produto_id):
             raise NotFoundError("Produto não encontrado")
-        self.produtos.deletar(produto_id)
+        # item de pedido é histórico de venda: produto já vendido não pode sumir
+        if not self.produtos.deletar(produto_id):
+            raise ConflictError("Produto possui pedidos e não pode ser excluído")
 
     def _validar(self, dados):
         # mesma ordem e mensagens da API original; vale para criar e atualizar

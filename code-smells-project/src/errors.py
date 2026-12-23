@@ -24,5 +24,9 @@ class NotFoundError(AppError):
     status = 404
 
 
+class ConflictError(AppError):
+    status = 409
+
+
 class UnauthorizedError(AppError):
     status = 401

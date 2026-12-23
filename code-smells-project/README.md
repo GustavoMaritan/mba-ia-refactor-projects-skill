@@ -31,6 +31,12 @@ As rotas da coluna "Admin" exigem o header `X-Admin-Token` igual a `ADMIN_TOKEN`
 
 A API não tem sessão de usuário, então dados de clientes e pedidos ficam restritos ao admin.
 
+## Exclusão de produto
+
+`DELETE /produtos/<id>` só apaga produto que nunca foi vendido. Se houver itens de pedido apontando para ele, responde `409 {"erro": "Produto possui pedidos e não pode ser excluído"}` e nada muda, para o histórico de vendas não ficar com itens órfãos.
+
+## Console SQL
+
 `POST /admin/query` é somente leitura: aceita uma única consulta `SELECT` (ou `WITH ... SELECT`), executada numa conexão SQLite aberta em modo read-only. Qualquer outra instrução responde `400`.
 
 ```bash
