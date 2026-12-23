@@ -65,6 +65,3 @@ class ProdutoModel:
                 (produto_id, produto_id),
             )
         return cur.rowcount > 0
-
-    def contar(self):
-        return self._db().execute("SELECT COUNT(*) FROM produtos").fetchone()[0]

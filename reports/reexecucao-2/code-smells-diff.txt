@@ -61,8 +61,95 @@ DIFERENTE  POST /admin/query
    status: 200 -> 400
    antes : {"dados": [{"y": "<hash>"}, {"y": "<hash>"}, {"y": "<hash>"}, {"y": "<hash>"}], "sucesso": true}
    depois: {"erro": "Query inválida"}
+DIFERENTE  GET /produtos/3
+   antes : {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 29, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+   depois: {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 30, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+DIFERENTE  PUT /pedidos/2/status
+   status: 200 -> 409
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Pedido cancelado não pode mudar de status"}
+DIFERENTE  PUT /pedidos/2/status
+   status: 200 -> 409
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Pedido cancelado não pode mudar de status"}
+DIFERENTE  GET /produtos/3
+   antes : {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 29, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+   depois: {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 30, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
+DIFERENTE  POST /login
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /usuarios
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /pedidos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  PUT /pedidos/1/status
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /admin/query
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Descrição inválida"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Estoque inválido"}
+DIFERENTE  POST /produtos
+   status: 201 -> 400
+   antes : {"dados": {"id": 12}, "mensagem": "Produto criado", "sucesso": true}
+   depois: {"erro": "Estoque inválido"}
+DIFERENTE  POST /produtos
+   status: 201 -> 400
+   antes : {"dados": {"id": 13}, "mensagem": "Produto criado", "sucesso": true}
+   depois: {"erro": "Preço inválido"}
+DIFERENTE  POST /produtos
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Preço inválido"}
+DIFERENTE  POST /usuarios
+   status: 500 -> 400
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Dados inválidos"}
+DIFERENTE  POST /pedidos
+   status: 500 -> 403
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Não é permitido criar pedido para outro usuário"}
+DIFERENTE  POST /pedidos
+   antes : {"erro": "Usuario ID é obrigatório"}
+   depois: {"erro": "Produto ² não encontrado", "sucesso": false}
+DIFERENTE  GET /produtos/99999999999999999999
+   status: 500 -> 404
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"erro": "Rota não encontrada"}
+DIFERENTE  GET /produtos/busca?preco_min=nan
+   status: 200 -> 400
+   antes : {"dados": [], "sucesso": true, "total": 0}
+   depois: {"erro": "preco_min inválido"}
+DIFERENTE  POST /admin/query
+   status: 500 -> 200
+   antes : {"erro": "Erro interno do servidor"}
+   depois: {"dados": [{"b": "00ff"}], "sucesso": true}
+DIFERENTE  GET /rota-que-nao-existe
+   antes : "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try agai"
+   depois: {"erro": "Rota não encontrada"}
+DIFERENTE  PATCH /produtos
+   antes : "<!doctype html>\n<html lang=en>\n<title>405 Method Not Allowed</title>\n<h1>Method Not Allowed</h1>\n<p>The method is not allowed for the requested URL.</p>"
+   depois: {"erro": "Método não permitido"}
 DIFERENTE  POST /pedidos
    status: 400 -> 403
    antes : {"erro": "Usuário 999 não encontrado", "sucesso": false}
    depois: {"erro": "Não é permitido criar pedido para outro usuário"}
--- 61/80 respostas idênticas
+-- 63/105 respostas idênticas

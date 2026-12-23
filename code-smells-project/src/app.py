@@ -12,6 +12,7 @@ from src.controllers.pedido_controller import PedidoController
 from src.controllers.produto_controller import ProdutoController
 from src.controllers.usuario_controller import UsuarioController
 from src.middlewares.error_handler import register_error_handlers
+from src.models.admin_model import AdminModel
 from src.models.pedido_model import PedidoModel
 from src.models.produto_model import ProdutoModel
 from src.models.usuario_model import UsuarioModel
@@ -50,7 +51,7 @@ def create_app(settings=None):
         produtos=ProdutoController(ProdutoService(produtos)),
         usuarios=UsuarioController(UsuarioService(usuarios), tokens),
         pedidos=PedidoController(PedidoService(pedidos, produtos, usuarios, NotificationService())),
-        admin=AdminController(AdminService(database.get_db, produtos, usuarios, pedidos, settings)),
+        admin=AdminController(AdminService(AdminModel(database.get_db, settings.DATABASE_PATH), settings)),
     )
 
     register_routes(app, controllers)

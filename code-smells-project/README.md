@@ -39,6 +39,14 @@ Dados de clientes e pedidos seguem restritos ao admin.
 
 `DELETE /produtos/<id>` só apaga produto que nunca foi vendido. Se houver itens de pedido apontando para ele, responde `409 {"erro": "Produto possui pedidos e não pode ser excluído"}` e nada muda, para o histórico de vendas não ficar com itens órfãos.
 
+## Pedidos e estoque
+
+Criar o pedido baixa o estoque; mudar o status para `cancelado` devolve as quantidades na mesma transação. `cancelado` é estado final: qualquer troca depois disso responde `409`.
+
+## Banco já existente
+
+No boot, o e-mail passa a ser único (sem diferenciar maiúsculas). Se um banco antigo tiver contas com e-mail repetido, a mais antiga fica com ele e as outras recebem o prefixo `duplicado-<id>-`; nenhuma conta ou pedido é apagado.
+
 ## Console SQL
 
 `POST /admin/query` é somente leitura: aceita uma única consulta `SELECT` (ou `WITH ... SELECT`), executada numa conexão SQLite aberta em modo read-only. Qualquer outra instrução responde `400`, assim como ler `usuarios.senha` (inclusive via `SELECT *`), passar de 5 segundos ou devolver mais de 1000 linhas.

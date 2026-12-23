@@ -1,5 +1,6 @@
-from flask import g, jsonify, request
+from flask import g, jsonify
 
+from src.controllers.corpo_json import ler_corpo
 from src.errors import ValidationError
 
 
@@ -8,7 +9,7 @@ class PedidoController:
         self.service = service
 
     def criar(self):
-        dados = request.get_json(silent=True)
+        dados = ler_corpo()
         if not dados:
             raise ValidationError("Dados inválidos")
         resultado = self.service.criar(g.usuario_id, dados.get("itens", []), dados.get("usuario_id"))
@@ -21,7 +22,7 @@ class PedidoController:
         return jsonify({"dados": self.service.listar(usuario_id), "sucesso": True}), 200
 
     def atualizar_status(self, pedido_id):
-        dados = request.get_json(silent=True) or {}
+        dados = ler_corpo()
         self.service.atualizar_status(pedido_id, dados.get("status", ""))
         return jsonify({"sucesso": True, "mensagem": "Status atualizado"}), 200
 

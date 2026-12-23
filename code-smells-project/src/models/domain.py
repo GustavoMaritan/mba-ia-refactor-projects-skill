@@ -1,5 +1,8 @@
 """Constantes de domínio da loja (antes espalhadas como literais)."""
 
+# maior inteiro que o SQLite guarda
+INTEIRO_MAX = 2**63 - 1
+
 CATEGORIAS_VALIDAS = ["informatica", "moveis", "vestuario", "geral", "eletronicos", "livros"]
 CATEGORIA_PADRAO = "geral"
 

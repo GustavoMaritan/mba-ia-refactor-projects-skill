@@ -1,9 +1,9 @@
 import hmac
 from functools import wraps
 
-from flask import current_app, g, jsonify, request
+from flask import current_app, g, request
 
-from src.errors import UnauthorizedError
+from src.errors import ForbiddenError, UnauthorizedError
 
 
 def is_admin_request():
@@ -23,7 +23,7 @@ def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if not is_admin_request():
-            return jsonify({"erro": "Acesso negado"}), 403
+            raise ForbiddenError("Acesso negado")
         return fn(*args, **kwargs)
 
     return wrapper

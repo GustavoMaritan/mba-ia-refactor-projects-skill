@@ -1,9 +1,15 @@
+import logging
 import sqlite3
 import time
 from pathlib import Path
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
+
+logger = logging.getLogger(__name__)
+
+# maior resultado (texto/blob) que o console aceita montar, em bytes
+CONSOLE_VALOR_MAX = 1_000_000
 
 # colunas que nem o console SQL do admin pode ler
 COLUNAS_SENSIVEIS = {("usuarios", "senha")}
@@ -80,6 +86,7 @@ def connect_readonly(path, tempo_max):
     """Conexão do console: só leitura, sem acesso ao hash de senha e com limite de tempo (segundos)."""
     conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
+    conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, CONSOLE_VALOR_MAX)
     conn.set_authorizer(_nega_colunas_sensiveis)
     limite = time.monotonic() + tempo_max
     # retorno verdadeiro interrompe a consulta
@@ -93,17 +100,37 @@ def _senha_seed(tipo, admin_password, user_password):
     return generate_password_hash(senha) if senha else None
 
 
+def _tabela_vazia(conn, tabela):
+    return conn.execute(f"SELECT 1 FROM {tabela} LIMIT 1").fetchone() is None
+
+
+def _garante_email_unico(conn):
+    """Cria o índice único. Em banco antigo com e-mail repetido, a conta mais antiga fica com ele.
+
+    As outras não são apagadas: o e-mail recebe um prefixo com o id e elas deixam de fazer login.
+    """
+    cur = conn.execute(
+        """UPDATE usuarios SET email = 'duplicado-' || id || '-' || email
+           WHERE EXISTS (SELECT 1 FROM usuarios u WHERE lower(u.email) = lower(usuarios.email) AND u.id < usuarios.id)"""
+    )
+    if cur.rowcount:
+        logger.warning("%s conta(s) com e-mail repetido renomeada(s)", cur.rowcount)
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_usuarios_email ON usuarios (lower(email))")
+
+
 def init_db(path, admin_password="", user_password=""):
     """Cria o schema e popula o banco vazio. Roda uma vez no boot."""
     conn = connect(path)
     try:
         with conn:
             conn.executescript(SCHEMA)
-            if conn.execute("SELECT COUNT(*) FROM produtos").fetchone()[0] == 0:
+            _garante_email_unico(conn)
+            if _tabela_vazia(conn, "produtos"):
                 conn.executemany(
                     "INSERT INTO produtos (nome, descricao, preco, estoque, categoria) VALUES (?, ?, ?, ?, ?)",
                     PRODUTOS_SEED,
                 )
+            if _tabela_vazia(conn, "usuarios"):
                 conn.executemany(
                     "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
                     [

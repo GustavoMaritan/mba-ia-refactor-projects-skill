@@ -1,19 +1,20 @@
-from src.errors import BusinessRuleError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
+from src.errors import BusinessRuleError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from src.models import domain
-from src.models.pedido_model import EstoqueInsuficiente
+from src.models.pedido_model import EstoqueInsuficiente, PedidoCancelado
+
+
+ID_DIGITOS_MAX = len(str(domain.INTEIRO_MAX))
 
 
 def _id_inteiro(valor):
     """Converte o id vindo do JSON (1, 1.0 ou "1") para int; None se não for um id."""
-    if isinstance(valor, bool):
-        return None
-    if isinstance(valor, int):
-        return valor
     if isinstance(valor, float) and valor.is_integer():
-        return int(valor)
-    if isinstance(valor, str) and valor.strip().isdigit():
-        return int(valor.strip())
-    return None
+        valor = int(valor)
+    elif isinstance(valor, str) and valor.strip().isdecimal() and len(valor.strip()) <= ID_DIGITOS_MAX:
+        valor = int(valor.strip())
+    if isinstance(valor, bool) or not isinstance(valor, int) or abs(valor) > domain.INTEIRO_MAX:
+        return None
+    return valor
 
 
 class PedidoService:
@@ -77,7 +78,11 @@ class PedidoService:
     def atualizar_status(self, pedido_id, status):
         if status not in domain.STATUS_PEDIDO:
             raise ValidationError("Status inválido")
-        if not self.pedidos.atualizar_status(pedido_id, status):
+        try:
+            encontrado = self.pedidos.atualizar_status(pedido_id, status)
+        except PedidoCancelado:
+            raise ConflictError("Pedido cancelado não pode mudar de status")
+        if not encontrado:
             raise NotFoundError("Pedido não encontrado")
         self.notifier.status_alterado(pedido_id, status)
 

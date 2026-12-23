@@ -1062,6 +1062,220 @@
   }
  },
  {
+  "req": "GET /produtos/3",
+  "status": 200,
+  "body": {
+   "dados": {
+    "ativo": 1,
+    "categoria": "informatica",
+    "criado_em": "<ts>",
+    "descricao": "Teclado mecânico RGB",
+    "estoque": 29,
+    "id": 3,
+    "nome": "Teclado Mecânico",
+    "preco": 299.9
+   },
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/2/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "GET /produtos/3",
+  "status": 200,
+  "body": {
+   "dados": {
+    "ativo": 1,
+    "categoria": "informatica",
+    "criado_em": "<ts>",
+    "descricao": "Teclado mecânico RGB",
+    "estoque": 29,
+    "id": 3,
+    "nome": "Teclado Mecânico",
+    "preco": 299.9
+   },
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/2/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/2/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "GET /produtos/3",
+  "status": 200,
+  "body": {
+   "dados": {
+    "ativo": 1,
+    "categoria": "informatica",
+    "criado_em": "<ts>",
+    "descricao": "Teclado mecânico RGB",
+    "estoque": 29,
+    "id": 3,
+    "nome": "Teclado Mecânico",
+    "preco": 299.9
+   },
+   "sucesso": true
+  }
+ },
+ {
+  "req": "POST /login",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /usuarios",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /pedidos",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "PUT /pedidos/1/status",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /admin/query",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 201,
+  "body": {
+   "dados": {
+    "id": 12
+   },
+   "mensagem": "Produto criado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 201,
+  "body": {
+   "dados": {
+    "id": 13
+   },
+   "mensagem": "Produto criado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /usuarios",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /pedidos",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "POST /pedidos",
+  "status": 400,
+  "body": {
+   "erro": "Usuario ID é obrigatório"
+  }
+ },
+ {
+  "req": "GET /produtos/99999999999999999999",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "GET /produtos/busca?preco_min=nan",
+  "status": 200,
+  "body": {
+   "dados": [],
+   "sucesso": true,
+   "total": 0
+  }
+ },
+ {
+  "req": "POST /admin/query",
+  "status": 500,
+  "body": {
+   "erro": "Erro interno do servidor"
+  }
+ },
+ {
+  "req": "GET /rota-que-nao-existe",
+  "status": 404,
+  "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try agai"
+ },
+ {
+  "req": "PATCH /produtos",
+  "status": 405,
+  "body": "<!doctype html>\n<html lang=en>\n<title>405 Method Not Allowed</title>\n<h1>Method Not Allowed</h1>\n<p>The method is not allowed for the requested URL.</p>"
+ },
+ {
   "req": "POST /pedidos",
   "status": 400,
   "body": {

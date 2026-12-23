@@ -358,7 +358,7 @@ O finding 11 (HIGH, AP10) do `reports/audit-project-1.md` pedia três coisas: tr
 | `references/anti-patterns-catalog.md` (AP10) | passa a apontar para T10a e T10b |
 | `references/refactoring-playbook.md` (T6b) | dono do registro vem do token, nunca do body; console SQL não lê coluna sensível |
 
-Depois a skill rodou de novo no `code-smells-project`: relatório em `reports/reexecucao-2/audit-project-1.md` (C0 · H3 · M5 · L2). Itens dos HIGH e onde foram aplicados:
+Depois a skill rodou de novo no `code-smells-project`: relatório em `reports/reexecucao-2/audit-project-1.md` (C0 · H3 · M5 · L2). Os 10 findings foram corrigidos. Itens e onde foram aplicados:
 
 | Finding | Item da recomendação | Onde |
 |---|---|---|
@@ -369,6 +369,13 @@ Depois a skill rodou de novo no `code-smells-project`: relatório em `reports/re
 | 1 — AP04 | `POST /pedidos` exige o token e recusa `usuario_id` divergente | `src/middlewares/auth.py` (`login_required`), `src/services/pedido_service.py` (`criar`) |
 | 2 — AP06 | negar leitura de `usuarios.senha` e limitar o tempo | `src/database.py` (`connect_readonly`) |
 | 2 — AP06 | limitar as linhas devolvidas | `src/services/admin_service.py` (`executar_query`) |
+| 4 — AP09 | SQL administrativo num `AdminModel` injetado; service e controller sem `sqlite3` | `src/models/admin_model.py`, `src/app.py` |
+| 5 — AP10 | cancelamento devolve o estoque na mesma transação, uma vez só; cancelado é estado final | `src/models/pedido_model.py` (`atualizar_status`) |
+| 6 — AP10 | seed checa cada tabela; índice único em `lower(email)`; e-mail repetido em banco antigo é renomeado, sem apagar conta | `src/database.py` (`init_db`, `_garante_email_unico`), `src/models/usuario_model.py` (`criar`) |
+| 7 — AP15 | leitor único de corpo JSON; preço finito, estoque inteiro, descrição texto, ids até 64 bits | `src/controllers/corpo_json.py`, `src/services/produto_service.py`, `src/services/pedido_service.py`, `src/views/routes.py` |
+| 8 — AP16 | 404/405 em JSON; query vazia e 403 pelas exceções de domínio | `src/middlewares/error_handler.py`, `src/middlewares/auth.py`, `src/services/admin_service.py` |
+| 9 — AP19 | constantes de status na notificação | `src/services/notification_service.py` |
+| 10 — AP20 | `id` → `produto_id` / `usuario_id` | `src/controllers/`, `src/views/routes.py` |
 
 | Chamada | Antes → depois |
 |---|---|
@@ -377,12 +384,15 @@ Depois a skill rodou de novo no `code-smells-project`: relatório em `reports/re
 | `POST /pedidos` sem token ou com token inválido | 201 → 401 |
 | `POST /pedidos` com `usuario_id` de outro usuário | 201 → 403 |
 | `POST /admin/query` lendo `usuarios.senha` (direto, `SELECT *` ou via `WITH`) | 200 com os hashes → 400 |
+| `PUT /pedidos/<id>/status` com `cancelado` | estoque não voltava → volta; repetir ou sair de `cancelado` → 409 |
+| corpo JSON `[1]` em qualquer rota que lê JSON | 500 → 400 |
+| 8 cadastros simultâneos com o mesmo e-mail | — → um 201 e sete 400 |
+| 8 cancelamentos simultâneos do mesmo pedido | — → um 200 e sete 409, estoque devolvido uma vez |
 
-Smoke test: 80 chamadas, 61 idênticas, 19 diferenças intencionais (inclui o campo novo `token` no `/login`) e nenhum 5xx. Detalhe em `reports/reexecucao-2/code-smells-diff.txt`.
+Smoke test: 105 chamadas, 63 idênticas, 42 diferenças intencionais (inclui o campo novo `token` no `/login`) e nenhum 5xx (antes 13). Detalhe em `reports/reexecucao-2/code-smells-diff.txt`.
 
 ### Pendências e limites conhecidos (só MEDIUM/LOW ou decisão de produto)
 
-- **Projeto 1:** seguem abertos os findings MEDIUM/LOW de `reports/reexecucao-2/audit-project-1.md` (4 a 10), entre eles o cancelamento que não devolve estoque e corpo JSON que não é objeto respondendo 500.
 - **Projeto 1, dados de clientes:** `/usuarios` e `/pedidos/usuario/<id>` continuam só para admin; o token do login hoje serve para criar pedido.
 - **Projeto 3:** `GET /users` ainda lista o e-mail de todos os usuários (contrato original); escrita em tasks e categorias segue aberta (não é gestão de contas); tokens não são revogados ao trocar a senha.
 - **Projeto 2:** comprar com o e-mail de um cliente existente matricula aquela conta (comportamento original; não altera papel, senha nem dados).

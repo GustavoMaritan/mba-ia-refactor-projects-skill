@@ -998,6 +998,218 @@
   }
  },
  {
+  "req": "GET /produtos/3",
+  "status": 200,
+  "body": {
+   "dados": {
+    "ativo": 1,
+    "categoria": "informatica",
+    "criado_em": "<ts>",
+    "descricao": "Teclado mecânico RGB",
+    "estoque": 29,
+    "id": 3,
+    "nome": "Teclado Mecânico",
+    "preco": 299.9
+   },
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/2/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "GET /produtos/3",
+  "status": 200,
+  "body": {
+   "dados": {
+    "ativo": 1,
+    "categoria": "informatica",
+    "criado_em": "<ts>",
+    "descricao": "Teclado mecânico RGB",
+    "estoque": 30,
+    "id": 3,
+    "nome": "Teclado Mecânico",
+    "preco": 299.9
+   },
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/2/status",
+  "status": 409,
+  "body": {
+   "erro": "Pedido cancelado não pode mudar de status"
+  }
+ },
+ {
+  "req": "PUT /pedidos/2/status",
+  "status": 409,
+  "body": {
+   "erro": "Pedido cancelado não pode mudar de status"
+  }
+ },
+ {
+  "req": "GET /produtos/3",
+  "status": 200,
+  "body": {
+   "dados": {
+    "ativo": 1,
+    "categoria": "informatica",
+    "criado_em": "<ts>",
+    "descricao": "Teclado mecânico RGB",
+    "estoque": 30,
+    "id": 3,
+    "nome": "Teclado Mecânico",
+    "preco": 299.9
+   },
+   "sucesso": true
+  }
+ },
+ {
+  "req": "POST /login",
+  "status": 400,
+  "body": {
+   "erro": "Dados inválidos"
+  }
+ },
+ {
+  "req": "POST /usuarios",
+  "status": 400,
+  "body": {
+   "erro": "Dados inválidos"
+  }
+ },
+ {
+  "req": "POST /pedidos",
+  "status": 400,
+  "body": {
+   "erro": "Dados inválidos"
+  }
+ },
+ {
+  "req": "PUT /pedidos/1/status",
+  "status": 400,
+  "body": {
+   "erro": "Dados inválidos"
+  }
+ },
+ {
+  "req": "POST /admin/query",
+  "status": 400,
+  "body": {
+   "erro": "Dados inválidos"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 400,
+  "body": {
+   "erro": "Dados inválidos"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 400,
+  "body": {
+   "erro": "Descrição inválida"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 400,
+  "body": {
+   "erro": "Estoque inválido"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 400,
+  "body": {
+   "erro": "Estoque inválido"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 400,
+  "body": {
+   "erro": "Preço inválido"
+  }
+ },
+ {
+  "req": "POST /produtos",
+  "status": 400,
+  "body": {
+   "erro": "Preço inválido"
+  }
+ },
+ {
+  "req": "POST /usuarios",
+  "status": 400,
+  "body": {
+   "erro": "Dados inválidos"
+  }
+ },
+ {
+  "req": "POST /pedidos",
+  "status": 403,
+  "body": {
+   "erro": "Não é permitido criar pedido para outro usuário"
+  }
+ },
+ {
+  "req": "POST /pedidos",
+  "status": 400,
+  "body": {
+   "erro": "Produto ² não encontrado",
+   "sucesso": false
+  }
+ },
+ {
+  "req": "GET /produtos/99999999999999999999",
+  "status": 404,
+  "body": {
+   "erro": "Rota não encontrada"
+  }
+ },
+ {
+  "req": "GET /produtos/busca?preco_min=nan",
+  "status": 400,
+  "body": {
+   "erro": "preco_min inválido"
+  }
+ },
+ {
+  "req": "POST /admin/query",
+  "status": 200,
+  "body": {
+   "dados": [
+    {
+     "b": "00ff"
+    }
+   ],
+   "sucesso": true
+  }
+ },
+ {
+  "req": "GET /rota-que-nao-existe",
+  "status": 404,
+  "body": {
+   "erro": "Rota não encontrada"
+  }
+ },
+ {
+  "req": "PATCH /produtos",
+  "status": 405,
+  "body": {
+   "erro": "Método não permitido"
+  }
+ },
+ {
   "req": "POST /pedidos",
   "status": 403,
   "body": {
