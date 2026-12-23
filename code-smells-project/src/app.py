@@ -19,6 +19,7 @@ from src.services.admin_service import AdminService
 from src.services.notification_service import NotificationService
 from src.services.pedido_service import PedidoService
 from src.services.produto_service import ProdutoService
+from src.services.token_service import TokenService
 from src.services.usuario_service import UsuarioService
 from src.views.routes import register_routes
 
@@ -42,9 +43,12 @@ def create_app(settings=None):
     usuarios = UsuarioModel(database.get_db)
     pedidos = PedidoModel(database.get_db)
 
+    tokens = TokenService(settings.SECRET_KEY, settings.TOKEN_MAX_AGE)
+    app.extensions["tokens"] = tokens
+
     controllers = SimpleNamespace(
         produtos=ProdutoController(ProdutoService(produtos)),
-        usuarios=UsuarioController(UsuarioService(usuarios)),
+        usuarios=UsuarioController(UsuarioService(usuarios), tokens),
         pedidos=PedidoController(PedidoService(pedidos, produtos, usuarios, NotificationService())),
         admin=AdminController(AdminService(database.get_db, produtos, usuarios, pedidos, settings)),
     )

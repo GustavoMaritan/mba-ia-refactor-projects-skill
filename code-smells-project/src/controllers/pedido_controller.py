@@ -1,4 +1,4 @@
-from flask import jsonify, request
+from flask import g, jsonify, request
 
 from src.errors import ValidationError
 
@@ -11,7 +11,7 @@ class PedidoController:
         dados = request.get_json(silent=True)
         if not dados:
             raise ValidationError("Dados inválidos")
-        resultado = self.service.criar(dados.get("usuario_id"), dados.get("itens", []))
+        resultado = self.service.criar(g.usuario_id, dados.get("itens", []), dados.get("usuario_id"))
         return jsonify({"dados": resultado, "sucesso": True, "mensagem": "Pedido criado com sucesso"}), 201
 
     def listar_todos(self):

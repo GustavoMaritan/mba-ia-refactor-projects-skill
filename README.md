@@ -347,9 +347,43 @@ Validação com o smoke test (cenários ampliados com os ataques):
 
 Cada diferença está em `reports/reexecucao/*-diff.txt` e corresponde a um item de "Intentional behavior changes" do resumo da Fase 3; o README de cada projeto descreve o comportamento novo (autorização, variáveis).
 
+### Segunda revisão: recomendação aplicada pela metade
+
+O finding 11 (HIGH, AP10) do `reports/audit-project-1.md` pedia três coisas: transação na criação do pedido, baixa condicional de estoque e **política explícita para os itens ao deletar produto**. As duas primeiras foram feitas; a terceira não, e o `DELETE` do produto continuava deixando `itens_pedido` órfão.
+
+| Arquivo da skill | Mudança |
+|---|---|
+| `references/refactoring-playbook.md` (T10) | novo **T10b — Exclusão de registro pai com filhos**: escolher bloquear, cascata ou desvincular para cada relação, com antes/depois em Python e JS e verificação de órfãos |
+| `SKILL.md` (Fase 3) | cada Recommendation é quebrada em itens antes de codar; o finding só fecha com todos aplicados, e o resumo final lista `item — arquivo:linha`. Inconsistência de dados também é reproduzida e conferida no banco |
+| `references/anti-patterns-catalog.md` (AP10) | passa a apontar para T10a e T10b |
+| `references/refactoring-playbook.md` (T6b) | dono do registro vem do token, nunca do body; console SQL não lê coluna sensível |
+
+Depois a skill rodou de novo no `code-smells-project`: relatório em `reports/reexecucao-2/audit-project-1.md` (C0 · H3 · M5 · L2). Itens dos HIGH e onde foram aplicados:
+
+| Finding | Item da recomendação | Onde |
+|---|---|---|
+| 3 — AP10 | bloquear exclusão com checagem e `DELETE` na mesma instrução | `src/models/produto_model.py` (`deletar`) |
+| 3 — AP10 | responder 409 por `ConflictError` | `src/services/produto_service.py` (`deletar`), `src/errors.py` |
+| 3 — AP10 | manter 200 sem pedidos, 404 inexistente e a baixa condicional | `src/services/produto_service.py`, `src/models/pedido_model.py` (`criar`) |
+| 1 — AP04 | login devolve token assinado e com validade | `src/services/token_service.py`, `src/controllers/usuario_controller.py` |
+| 1 — AP04 | `POST /pedidos` exige o token e recusa `usuario_id` divergente | `src/middlewares/auth.py` (`login_required`), `src/services/pedido_service.py` (`criar`) |
+| 2 — AP06 | negar leitura de `usuarios.senha` e limitar o tempo | `src/database.py` (`connect_readonly`) |
+| 2 — AP06 | limitar as linhas devolvidas | `src/services/admin_service.py` (`executar_query`) |
+
+| Chamada | Antes → depois |
+|---|---|
+| `DELETE /produtos/1` com pedido existente | 200 e 1 item órfão → 409 e 0 órfãos |
+| `DELETE /produtos/11` sem pedidos | 200 → 200 |
+| `POST /pedidos` sem token ou com token inválido | 201 → 401 |
+| `POST /pedidos` com `usuario_id` de outro usuário | 201 → 403 |
+| `POST /admin/query` lendo `usuarios.senha` (direto, `SELECT *` ou via `WITH`) | 200 com os hashes → 400 |
+
+Smoke test: 80 chamadas, 61 idênticas, 19 diferenças intencionais (inclui o campo novo `token` no `/login`) e nenhum 5xx. Detalhe em `reports/reexecucao-2/code-smells-diff.txt`.
+
 ### Pendências e limites conhecidos (só MEDIUM/LOW ou decisão de produto)
 
-- **Projeto 1 sem sessão de cliente:** como a API não tem login com token, os dados de clientes (`/usuarios`, `/pedidos/usuario/<id>`) ficaram só para admin, e `POST /pedidos` ainda aceita o `usuario_id` de qualquer cliente existente (AP15, MEDIUM). Liberar o cliente para ver os próprios dados exige introduzir sessão.
+- **Projeto 1:** seguem abertos os findings MEDIUM/LOW de `reports/reexecucao-2/audit-project-1.md` (4 a 10), entre eles o cancelamento que não devolve estoque e corpo JSON que não é objeto respondendo 500.
+- **Projeto 1, dados de clientes:** `/usuarios` e `/pedidos/usuario/<id>` continuam só para admin; o token do login hoje serve para criar pedido.
 - **Projeto 3:** `GET /users` ainda lista o e-mail de todos os usuários (contrato original); escrita em tasks e categorias segue aberta (não é gestão de contas); tokens não são revogados ao trocar a senha.
 - **Projeto 2:** comprar com o e-mail de um cliente existente matricula aquela conta (comportamento original; não altera papel, senha nem dados).
 - Não há testes automatizados nos projetos; a validação é o smoke test de ponta a ponta.
@@ -399,9 +433,9 @@ ADMIN_TOKEN=troque python scripts/smoke_test.py run code-smells  http://127.0.0.
 ADMIN_TOKEN=troque python scripts/smoke_test.py run ecommerce    http://127.0.0.1:5102 --out /tmp/p2.json
 ADMIN_TOKEN=troque python scripts/smoke_test.py run task-manager http://127.0.0.1:5103 --out /tmp/p3.json
 
-# comparar com as respostas registradas na reexecução
-python scripts/smoke_test.py diff reports/reexecucao/code-smells-depois.json /tmp/p1.json
+# comparar com as respostas registradas na última reexecução de cada projeto
+python scripts/smoke_test.py diff reports/reexecucao-2/code-smells-depois.json /tmp/p1.json
 python scripts/smoke_test.py diff reports/reexecucao/ecommerce-depois.json   /tmp/p2.json
 python scripts/smoke_test.py diff reports/reexecucao/task-manager-depois.json /tmp/p3.json
 ```
-O registro do projeto 1 foi feito sem `SEED_*_PASSWORD` (login das contas de exemplo falha) e os tokens assinados do login (projeto 3) mudam a cada execução; fora isso as respostas devem ser idênticas. A comparação com a versão original continua em `reports/validation/`.
+O registro do projeto 1 usa as senhas de exemplo do comando acima (o smoke test faz login com elas). Os tokens assinados do login (projeto 3) mudam a cada execução; fora isso as respostas devem ser idênticas. A comparação com a versão original continua em `reports/validation/`.

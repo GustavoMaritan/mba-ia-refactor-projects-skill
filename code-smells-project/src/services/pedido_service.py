@@ -1,4 +1,4 @@
-from src.errors import BusinessRuleError, NotFoundError, ValidationError
+from src.errors import BusinessRuleError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from src.models import domain
 from src.models.pedido_model import EstoqueInsuficiente
 
@@ -23,16 +23,17 @@ class PedidoService:
         self.usuarios = usuarios
         self.notifier = notifier
 
-    def criar(self, usuario_id, itens):
-        if not usuario_id:
-            raise ValidationError("Usuario ID é obrigatório")
+    def criar(self, usuario, itens, usuario_informado=None):
+        """`usuario` vem do token; `usuario_informado` é o usuario_id do body, aceito só se for o mesmo."""
+        if usuario_informado is not None and _id_inteiro(usuario_informado) != usuario:
+            raise ForbiddenError("Não é permitido criar pedido para outro usuário")
         if not itens:
             raise ValidationError("Pedido deve ter pelo menos 1 item")
         if not isinstance(itens, list):
             raise ValidationError("Item inválido")
-        usuario = _id_inteiro(usuario_id)
-        if usuario is None or not self.usuarios.existe(usuario):
-            raise BusinessRuleError(f"Usuário {usuario_id} não encontrado", sucesso=False)
+        if not self.usuarios.existe(usuario):
+            # conta removida depois do login
+            raise UnauthorizedError("Faça login para continuar")
 
         # todos os produtos do pedido numa consulta só
         produtos = self.produtos.buscar_por_ids(

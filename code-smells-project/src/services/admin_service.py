@@ -8,6 +8,8 @@ logger = logging.getLogger(__name__)
 
 # o console aceita só leitura; a conexão read-only é a garantia, o prefixo só melhora a mensagem
 CONSULTA_PREFIXOS = ("SELECT", "WITH")
+CONSULTA_TEMPO_MAX = 5
+CONSULTA_LINHAS_MAX = 1000
 
 
 class AdminService:
@@ -47,13 +49,15 @@ class AdminService:
         if not sql.upper().startswith(CONSULTA_PREFIXOS) or ";" in sql:
             raise ValidationError("Somente uma consulta SELECT é permitida")
 
-        conn = database.connect_readonly(self.settings.DATABASE_PATH)
+        conn = database.connect_readonly(self.settings.DATABASE_PATH, CONSULTA_TEMPO_MAX)
         try:
-            linhas = [dict(r) for r in conn.execute(sql).fetchall()]
+            linhas = [dict(r) for r in conn.execute(sql).fetchmany(CONSULTA_LINHAS_MAX + 1)]
         except sqlite3.Error:
             logger.exception("query administrativa rejeitada")
             raise ValidationError("Query inválida")
         finally:
             conn.close()
+        if len(linhas) > CONSULTA_LINHAS_MAX:
+            raise ValidationError(f"Consulta devolve mais de {CONSULTA_LINHAS_MAX} linhas; use LIMIT")
         logger.warning("query administrativa executada")
         return linhas

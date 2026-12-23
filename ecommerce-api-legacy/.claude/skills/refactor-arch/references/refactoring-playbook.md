@@ -289,6 +289,7 @@ def update(self, user_id, data, as_admin=False):
 bp.add_url_rule('/users/<int:user_id>', 'delete_user', admin_required(c.delete), methods=['DELETE'])
 ```
 Alteração de dados de **outro** usuário (e-mail, senha) também exige identidade: com um token de sessão real, só o próprio usuário ou admin; sem sistema de sessão no projeto, restringir a admin. Se o login devolve um token falso/previsível, troque por um token assinado (`itsdangerous`/`jsonwebtoken` com a `SECRET_KEY`) mantendo a mesma chave no JSON de resposta.
+O mesmo vale para **criar** registro em nome de alguém (pedido, matrícula): o dono vem do token, nunca do `usuario_id` do body; id divergente → 403.
 
 **(c) Console SQL** — preferir remover a rota. Se ela fizer parte do contrato, deixar somente leitura:
 
@@ -312,8 +313,9 @@ def executar_query(self, sql):
 ```
 JS: mesma checagem de prefixo + `new sqlite3.Database(path, sqlite3.OPEN_READONLY)` (ou usuário de banco só com `SELECT` em Postgres/MySQL).
 A conexão read-only é a garantia; a checagem de prefixo só melhora a mensagem de erro.
+Só leitura ainda expõe segredo: negue as colunas sensíveis (`conn.set_authorizer` no sqlite3, `GRANT` por coluna em Postgres/MySQL) e limite tempo e linhas.
 
-**Verificação (Fase 3, passo 7):** repetir o ataque descrito no finding e ver que ele falha — `POST /users` com `role: admin` sem token → 403; `PUT` de `role` sem token → 403; `DELETE /users/1` sem token → 403; `/admin/query` com `DELETE FROM ...` mesmo com token → 400 e dados intactos.
+**Verificação (Fase 3, passo 7):** repetir o ataque descrito no finding e ver que ele falha — `POST /users` com `role: admin` sem token → 403; `PUT` de `role` sem token → 403; `DELETE /users/1` sem token → 403; `/admin/query` com `DELETE FROM ...` mesmo com token → 400 e dados intactos; `SELECT` da coluna de senha → 400; criar pedido sem token → 401 e em nome de outro usuário → 403.
 
 ## T7 — Composition root / injeção de dependência
 

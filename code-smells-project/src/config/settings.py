@@ -18,6 +18,8 @@ class Settings:
     def __init__(self):
         # sem SECRET_KEY no ambiente, gera uma aleatória por processo
         self.SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+        # validade do token devolvido pelo login
+        self.TOKEN_MAX_AGE = int(os.environ.get("TOKEN_MAX_AGE", "28800"))
         self.DEBUG = _env_bool("FLASK_DEBUG")
         self.HOST = os.environ.get("HOST", "127.0.0.1")
         self.PORT = int(os.environ.get("PORT", "5000"))

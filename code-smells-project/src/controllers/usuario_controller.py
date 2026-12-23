@@ -4,8 +4,9 @@ from src.errors import ValidationError
 
 
 class UsuarioController:
-    def __init__(self, service):
+    def __init__(self, service, tokens):
         self.service = service
+        self.tokens = tokens
 
     def listar(self):
         return jsonify({"dados": self.service.listar(), "sucesso": True}), 200
@@ -23,4 +24,9 @@ class UsuarioController:
     def login(self):
         dados = request.get_json(silent=True) or {}
         usuario = self.service.autenticar(dados.get("email", ""), dados.get("senha", ""))
-        return jsonify({"dados": usuario, "sucesso": True, "mensagem": "Login OK"}), 200
+        return jsonify({
+            "dados": usuario,
+            "token": self.tokens.emitir(usuario["id"]),
+            "sucesso": True,
+            "mensagem": "Login OK",
+        }), 200

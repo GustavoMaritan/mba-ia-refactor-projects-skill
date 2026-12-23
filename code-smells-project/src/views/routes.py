@@ -1,6 +1,6 @@
 from flask import Blueprint
 
-from src.middlewares.auth import admin_required
+from src.middlewares.auth import admin_required, login_required
 
 
 def register_routes(app, controllers):
@@ -8,6 +8,7 @@ def register_routes(app, controllers):
 
     Rotas com admin_required exigem o header X-Admin-Token: administração, relatório
     financeiro, dados de clientes/pedidos e escrita no catálogo e no status de pedidos.
+    Rotas com login_required exigem o token devolvido pelo /login.
     """
     bp = Blueprint("api", __name__)
     rule = bp.add_url_rule
@@ -30,7 +31,7 @@ def register_routes(app, controllers):
     rule("/usuarios", "criar_usuario", usuarios.criar, methods=["POST"])
     rule("/login", "login", usuarios.login, methods=["POST"])
 
-    rule("/pedidos", "criar_pedido", pedidos.criar, methods=["POST"])
+    rule("/pedidos", "criar_pedido", login_required(pedidos.criar), methods=["POST"])
     rule("/pedidos", "listar_todos_pedidos", admin_required(pedidos.listar_todos), methods=["GET"])
     rule("/pedidos/usuario/<int:usuario_id>", "listar_pedidos_usuario",
          admin_required(pedidos.listar_por_usuario), methods=["GET"])

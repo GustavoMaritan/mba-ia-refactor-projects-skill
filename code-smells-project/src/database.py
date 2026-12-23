@@ -1,8 +1,12 @@
 import sqlite3
+import time
 from pathlib import Path
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
+
+# colunas que nem o console SQL do admin pode ler
+COLUNAS_SENSIVEIS = {("usuarios", "senha")}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS produtos (
@@ -66,10 +70,20 @@ def connect(path):
     return conn
 
 
-def connect_readonly(path):
-    """Conexão que o SQLite abre só para leitura (qualquer escrita falha)."""
+def _nega_colunas_sensiveis(acao, tabela, coluna, _banco, _origem):
+    if acao == sqlite3.SQLITE_READ and (tabela.lower(), coluna.lower()) in COLUNAS_SENSIVEIS:
+        return sqlite3.SQLITE_DENY
+    return sqlite3.SQLITE_OK
+
+
+def connect_readonly(path, tempo_max):
+    """Conexão do console: só leitura, sem acesso ao hash de senha e com limite de tempo (segundos)."""
     conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
+    conn.set_authorizer(_nega_colunas_sensiveis)
+    limite = time.monotonic() + tempo_max
+    # retorno verdadeiro interrompe a consulta
+    conn.set_progress_handler(lambda: time.monotonic() > limite, 10_000)
     return conn
 
 
