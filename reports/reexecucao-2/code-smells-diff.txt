@@ -1,3 +1,6 @@
+DIFERENTE  GET /health
+   antes : {"ambiente": "producao", "counts": {"pedidos": 0, "produtos": 10, "usuarios": 3}, "database": "connected", "status": "ok", "versao": "1.0.0"}
+   depois: {"database": "connected", "status": "ok", "versao": "1.0.0"}
 DIFERENTE  POST /login
    antes : {"dados": {"email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "mensagem": "Login OK", "sucesso": true}
    depois: {"dados": {"email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "mensagem": "Login OK", "sucesso": true, "token": "<token>"}
@@ -67,11 +70,11 @@ DIFERENTE  GET /produtos/3
 DIFERENTE  PUT /pedidos/2/status
    status: 200 -> 409
    antes : {"mensagem": "Status atualizado", "sucesso": true}
-   depois: {"erro": "Pedido cancelado não pode mudar de status"}
+   depois: {"erro": "Pedido cancelado não pode mudar para cancelado"}
 DIFERENTE  PUT /pedidos/2/status
    status: 200 -> 409
    antes : {"mensagem": "Status atualizado", "sucesso": true}
-   depois: {"erro": "Pedido cancelado não pode mudar de status"}
+   depois: {"erro": "Pedido cancelado não pode mudar para aprovado"}
 DIFERENTE  GET /produtos/3
    antes : {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 29, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
    depois: {"dados": {"ativo": 1, "categoria": "informatica", "criado_em": "<ts>", "descricao": "Teclado mecânico RGB", "estoque": 30, "id": 3, "nome": "Teclado Mecânico", "preco": 299.9}, "sucesso": true}
@@ -199,6 +202,21 @@ DIFERENTE  POST /pedidos
 DIFERENTE  GET /relatorios/vendas
    antes : {"dados": {"desconto_aplicavel": 1217.94, "faturamento_bruto": 12179.39, "faturamento_liquido": 10961.45, "pedidos_aprovados": 2, "pedidos_cancelados": 0, "pedidos_pendentes": 3, "ticket_medio": 2435.88, "total_pedidos": 5}, "sucesso": true}
    depois: {"dados": {"desconto_aplicavel": 353.97, "faturamento_bruto": 7079.39, "faturamento_liquido": 6725.42, "pedidos_aprovados": 1, "pedidos_cancelados": 1, "pedidos_pendentes": 2, "ticket_medio": 1769.85, "total_pedidos": 4}, "sucesso": true}
+DIFERENTE  PUT /pedidos/1/status
+   status: 200 -> 409
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Pedido entregue não pode mudar para pendente"}
+DIFERENTE  PUT /pedidos/1/status
+   status: 200 -> 409
+   antes : {"mensagem": "Status atualizado", "sucesso": true}
+   depois: {"erro": "Pedido entregue não pode mudar para cancelado"}
+DIFERENTE  PUT /produtos/4
+   status: 200 -> 409
+   antes : {"mensagem": "Produto atualizado", "sucesso": true}
+   depois: {"erro": "O estoque mudou desde a leitura; consulte o produto e tente de novo"}
+DIFERENTE  GET /health
+   antes : {"ambiente": "producao", "counts": {"pedidos": 5, "produtos": 14, "usuarios": 7}, "database": "connected", "status": "ok", "versao": "1.0.0"}
+   depois: {"ambiente": "producao", "counts": {"pedidos": 4, "produtos": 10, "usuarios": 5}, "database": "connected", "status": "ok", "versao": "1.0.0"}
 DIFERENTE  GET /rota-que-nao-existe
    antes : "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try agai"
    depois: {"erro": "Rota não encontrada"}
@@ -209,4 +227,7 @@ DIFERENTE  POST /pedidos
    status: 400 -> 403
    antes : {"erro": "Usuário 999 não encontrado", "sucesso": false}
    depois: {"erro": "Não é permitido criar pedido para outro usuário"}
--- 63/121 respostas idênticas
+DIFERENTE  GET /health
+   antes : {"ambiente": "producao", "counts": {"pedidos": 0, "produtos": 0, "usuarios": 0}, "database": "connected", "status": "ok", "versao": "1.0.0"}
+   depois: {"database": "connected", "status": "ok", "versao": "1.0.0"}
+-- 63/127 respostas idênticas

@@ -52,13 +52,16 @@ class ProdutoModel:
             )
         return cur.lastrowid
 
-    def atualizar(self, produto_id, nome, descricao, preco, estoque, categoria):
+    def atualizar(self, produto_id, nome, descricao, preco, estoque, categoria, estoque_lido=None):
+        """Devolve False se o produto sumiu ou se o estoque já não é o `estoque_lido`."""
         db = self._db()
         with db:
-            db.execute(
-                "UPDATE produtos SET nome = ?, descricao = ?, preco = ?, estoque = ?, categoria = ? WHERE id = ?",
-                (nome, descricao, preco, estoque, categoria, produto_id),
+            cur = db.execute(
+                """UPDATE produtos SET nome = ?, descricao = ?, preco = ?, estoque = ?, categoria = ?
+                   WHERE id = ? AND estoque = COALESCE(?, estoque)""",
+                (nome, descricao, preco, estoque, categoria, produto_id, estoque_lido),
             )
+        return cur.rowcount > 0
 
     def deletar(self, produto_id):
         """Só apaga produto sem itens de pedido; devolve False quando nada foi apagado."""

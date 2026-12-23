@@ -155,6 +155,13 @@ SCENARIOS = {
         ("POST", "/pedidos", {"itens": [{"produto_id": 5, "quantidade": 2.0}]}, JOAO),
         ("POST", "/pedidos", {"itens": [{"produto_id": 5, "quantidade": 2.5}]}, JOAO),
         ("GET", "/relatorios/vendas", None, ADMIN_HEADERS),
+        # transições de status, estoque lido e health detalhado
+        ("PUT", "/pedidos/1/status", {"status": "entregue"}, ADMIN_HEADERS),
+        ("PUT", "/pedidos/1/status", {"status": "pendente"}, ADMIN_HEADERS),
+        ("PUT", "/pedidos/1/status", {"status": "cancelado"}, ADMIN_HEADERS),
+        ("PUT", "/produtos/4", {"nome": "Monitor", "preco": 1899.9, "estoque": 15, "estoque_lido": 99}, ADMIN_HEADERS),
+        ("PUT", "/produtos/4", {"nome": "Monitor", "preco": 1899.9, "estoque": 20, "estoque_lido": 15}, ADMIN_HEADERS),
+        ("GET", "/health", None, ADMIN_HEADERS),
         # erros HTTP no mesmo formato dos demais
         ("GET", "/rota-que-nao-existe", None),
         ("PATCH", "/produtos", None),

@@ -1,6 +1,7 @@
 from flask import Blueprint
 
 from src.middlewares.auth import admin_required, login_required
+from src.middlewares.limite import limitar
 from src.models import domain
 
 # id acima do limite do SQLite não existe: 404 na própria rota
@@ -15,6 +16,7 @@ def register_routes(app, controllers):
     Rotas com login_required exigem o token devolvido pelo /login.
     """
     bp = Blueprint("api", __name__)
+    tentativas = app.extensions["settings"].TENTATIVAS_POR_MINUTO
     rule = bp.add_url_rule
     admin, produtos, usuarios, pedidos = (
         controllers.admin, controllers.produtos, controllers.usuarios, controllers.pedidos,
@@ -32,8 +34,8 @@ def register_routes(app, controllers):
 
     rule("/usuarios", "listar_usuarios", admin_required(usuarios.listar), methods=["GET"])
     rule(f"/usuarios/<{ID}:usuario_id>", "buscar_usuario", admin_required(usuarios.buscar_por_id), methods=["GET"])
-    rule("/usuarios", "criar_usuario", usuarios.criar, methods=["POST"])
-    rule("/login", "login", usuarios.login, methods=["POST"])
+    rule("/usuarios", "criar_usuario", limitar(tentativas)(usuarios.criar), methods=["POST"])
+    rule("/login", "login", limitar(tentativas)(usuarios.login), methods=["POST"])
 
     rule("/pedidos", "criar_pedido", login_required(pedidos.criar), methods=["POST"])
     rule("/pedidos", "listar_todos_pedidos", admin_required(pedidos.listar_todos), methods=["GET"])

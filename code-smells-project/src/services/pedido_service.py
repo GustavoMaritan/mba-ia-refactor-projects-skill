@@ -2,7 +2,7 @@ import math
 
 from src.errors import BusinessRuleError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from src.models import domain
-from src.models.pedido_model import EstoqueInsuficiente, PedidoCancelado, ReferenciaInvalida
+from src.models.pedido_model import EstoqueInsuficiente, ReferenciaInvalida, TransicaoInvalida
 from src.services.conversao import inteiro
 
 
@@ -80,8 +80,8 @@ class PedidoService:
             raise ValidationError("Status inválido")
         try:
             encontrado = self.pedidos.atualizar_status(pedido_id, status)
-        except PedidoCancelado:
-            raise ConflictError("Pedido cancelado não pode mudar de status")
+        except TransicaoInvalida as erro:
+            raise ConflictError(f"Pedido {erro.status_atual} não pode mudar para {status}")
         if not encontrado:
             raise NotFoundError("Pedido não encontrado")
         self.notifier.status_alterado(pedido_id, status)

@@ -1,6 +1,7 @@
 from flask import jsonify
 
 from src.controllers.corpo_json import ler_corpo
+from src.middlewares.auth import is_admin_request
 
 
 class AdminController:
@@ -22,7 +23,7 @@ class AdminController:
         })
 
     def health(self):
-        return jsonify(self.service.health()), 200
+        return jsonify(self.service.health(detalhado=is_admin_request())), 200
 
     def reset_db(self):
         self.service.reset_db()

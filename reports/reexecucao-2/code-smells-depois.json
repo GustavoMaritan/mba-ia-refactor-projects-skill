@@ -19,12 +19,6 @@
   "req": "GET /health",
   "status": 200,
   "body": {
-   "ambiente": "producao",
-   "counts": {
-    "pedidos": 0,
-    "produtos": 10,
-    "usuarios": 3
-   },
    "database": "connected",
    "status": "ok",
    "versao": "1.0.0"
@@ -1043,14 +1037,14 @@
   "req": "PUT /pedidos/2/status",
   "status": 409,
   "body": {
-   "erro": "Pedido cancelado não pode mudar de status"
+   "erro": "Pedido cancelado não pode mudar para cancelado"
   }
  },
  {
   "req": "PUT /pedidos/2/status",
   "status": 409,
   "body": {
-   "erro": "Pedido cancelado não pode mudar de status"
+   "erro": "Pedido cancelado não pode mudar para aprovado"
   }
  },
  {
@@ -1340,6 +1334,58 @@
   }
  },
  {
+  "req": "PUT /pedidos/1/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/1/status",
+  "status": 409,
+  "body": {
+   "erro": "Pedido entregue não pode mudar para pendente"
+  }
+ },
+ {
+  "req": "PUT /pedidos/1/status",
+  "status": 409,
+  "body": {
+   "erro": "Pedido entregue não pode mudar para cancelado"
+  }
+ },
+ {
+  "req": "PUT /produtos/4",
+  "status": 409,
+  "body": {
+   "erro": "O estoque mudou desde a leitura; consulte o produto e tente de novo"
+  }
+ },
+ {
+  "req": "PUT /produtos/4",
+  "status": 200,
+  "body": {
+   "mensagem": "Produto atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "GET /health",
+  "status": 200,
+  "body": {
+   "ambiente": "producao",
+   "counts": {
+    "pedidos": 4,
+    "produtos": 10,
+    "usuarios": 5
+   },
+   "database": "connected",
+   "status": "ok",
+   "versao": "1.0.0"
+  }
+ },
+ {
   "req": "GET /rota-que-nao-existe",
   "status": 404,
   "body": {
@@ -1372,12 +1418,6 @@
   "req": "GET /health",
   "status": 200,
   "body": {
-   "ambiente": "producao",
-   "counts": {
-    "pedidos": 0,
-    "produtos": 0,
-    "usuarios": 0
-   },
    "database": "connected",
    "status": "ok",
    "versao": "1.0.0"

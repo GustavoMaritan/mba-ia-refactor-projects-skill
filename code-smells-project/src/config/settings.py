@@ -1,5 +1,8 @@
+import logging
 import os
 import secrets
+
+logger = logging.getLogger(__name__)
 
 
 def _env_bool(name, default="false"):
@@ -18,10 +21,14 @@ class Settings:
     def __init__(self):
         # sem SECRET_KEY no ambiente, gera uma aleatória por processo
         self.SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+        if not os.environ.get("SECRET_KEY"):
+            logger.warning("SECRET_KEY não definida: chave aleatória, tokens valem só neste processo")
         # validade do token devolvido pelo login
         self.TOKEN_MAX_AGE = int(os.environ.get("TOKEN_MAX_AGE", "28800"))
         # tamanho máximo do corpo da requisição, em bytes
         self.MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", "1048576"))
+        # cadastros e logins aceitos por minuto, por IP e por rota
+        self.TENTATIVAS_POR_MINUTO = int(os.environ.get("TENTATIVAS_POR_MINUTO", "30"))
         self.DEBUG = _env_bool("FLASK_DEBUG")
         self.HOST = os.environ.get("HOST", "127.0.0.1")
         self.PORT = int(os.environ.get("PORT", "5000"))

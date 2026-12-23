@@ -16,19 +16,17 @@ class AdminService:
         self.admin = admin
         self.settings = settings
 
-    def health(self):
+    def health(self, detalhado=False):
+        """Contagens e ambiente só entram na resposta para o admin."""
         try:
             contagens = self.admin.contar_registros()
         except BancoIndisponivel:
             logger.exception("health check falhou")
             raise HealthCheckError("banco indisponível")
-        return {
-            "status": "ok",
-            "database": "connected",
-            "counts": contagens,
-            "versao": self.settings.APP_VERSION,
-            "ambiente": self.settings.APP_ENV,
-        }
+        resposta = {"status": "ok", "database": "connected", "versao": self.settings.APP_VERSION}
+        if detalhado:
+            resposta |= {"counts": contagens, "ambiente": self.settings.APP_ENV}
+        return resposta
 
     def reset_db(self):
         self.admin.limpar()

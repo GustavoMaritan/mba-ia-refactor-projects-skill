@@ -1839,6 +1839,61 @@
   }
  },
  {
+  "req": "PUT /pedidos/1/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/1/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /pedidos/1/status",
+  "status": 200,
+  "body": {
+   "mensagem": "Status atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /produtos/4",
+  "status": 200,
+  "body": {
+   "mensagem": "Produto atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "PUT /produtos/4",
+  "status": 200,
+  "body": {
+   "mensagem": "Produto atualizado",
+   "sucesso": true
+  }
+ },
+ {
+  "req": "GET /health",
+  "status": 200,
+  "body": {
+   "ambiente": "producao",
+   "counts": {
+    "pedidos": 5,
+    "produtos": 14,
+    "usuarios": 7
+   },
+   "database": "connected",
+   "status": "ok",
+   "versao": "1.0.0"
+  }
+ },
+ {
   "req": "GET /rota-que-nao-existe",
   "status": 404,
   "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try agai"

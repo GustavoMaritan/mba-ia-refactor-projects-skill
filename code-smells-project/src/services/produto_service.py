@@ -42,7 +42,13 @@ class ProdutoService:
         if not self.produtos.buscar_por_id(produto_id):
             raise NotFoundError("Produto não encontrado")
         campos = self._validar(dados)
-        self.produtos.atualizar(produto_id, **campos)
+        estoque_lido = inteiro(dados.get("estoque_lido"))
+        if dados.get("estoque_lido") is not None and estoque_lido is None:
+            raise ValidationError("estoque_lido inválido")
+        if not self.produtos.atualizar(produto_id, **campos, estoque_lido=estoque_lido):
+            if self.produtos.buscar_por_id(produto_id):
+                raise ConflictError("O estoque mudou desde a leitura; consulte o produto e tente de novo")
+            raise NotFoundError("Produto não encontrado")
 
     def deletar(self, produto_id):
         if not self.produtos.buscar_por_id(produto_id):

@@ -13,8 +13,10 @@ class ReferenciaInvalida(Exception):
     """Usuário ou produto do pedido foi removido durante a gravação."""
 
 
-class PedidoCancelado(Exception):
-    """Cancelado é estado final: o estoque já voltou."""
+class TransicaoInvalida(Exception):
+    def __init__(self, status_atual):
+        super().__init__(status_atual)
+        self.status_atual = status_atual
 
 
 class PedidoModel:
@@ -63,10 +65,10 @@ class PedidoModel:
         ).fetchall()
         itens = db.execute(
             f"""SELECT i.pedido_id, i.produto_id, i.quantidade, i.preco_unitario,
-                       pr.id AS produto_existe, pr.nome AS produto_nome
+                       pr.nome AS produto_nome
                 FROM itens_pedido i
                 JOIN pedidos p ON p.id = i.pedido_id
-                LEFT JOIN produtos pr ON pr.id = i.produto_id
+                JOIN produtos pr ON pr.id = i.produto_id
                 {where}
                 ORDER BY i.id""",
             params,
@@ -76,7 +78,7 @@ class PedidoModel:
         for item in itens:
             por_pedido.setdefault(item["pedido_id"], []).append({
                 "produto_id": item["produto_id"],
-                "produto_nome": item["produto_nome"] if item["produto_existe"] is not None else "Desconhecido",
+                "produto_nome": item["produto_nome"],
                 "quantidade": item["quantidade"],
                 "preco_unitario": item["preco_unitario"],
             })
@@ -85,18 +87,21 @@ class PedidoModel:
     def atualizar_status(self, pedido_id, status):
         """Troca o status; ao cancelar, devolve o estoque na mesma transação.
 
-        Devolve False quando o pedido não existe. Pedido cancelado não volta para outro
-        status, e cancelar de novo é recusado, para o estoque não ser devolvido duas vezes.
+        Devolve False quando o pedido não existe. A transição é conferida no próprio UPDATE,
+        então duas trocas simultâneas não passam juntas nem devolvem o estoque duas vezes.
         """
         db = self._db()
         with db:
+            origens = domain.ORIGENS_STATUS[status]
+            marcadores = ", ".join("?" for _ in origens)
             cur = db.execute(
-                "UPDATE pedidos SET status = ? WHERE id = ? AND status <> ?",
-                (status, pedido_id, domain.STATUS_CANCELADO),
+                f"UPDATE pedidos SET status = ? WHERE id = ? AND status IN ({marcadores})",
+                (status, pedido_id, *origens),
             )
             if cur.rowcount == 0:
-                if db.execute("SELECT 1 FROM pedidos WHERE id = ?", (pedido_id,)).fetchone():
-                    raise PedidoCancelado
+                atual = db.execute("SELECT status FROM pedidos WHERE id = ?", (pedido_id,)).fetchone()
+                if atual:
+                    raise TransicaoInvalida(atual["status"])
                 return False
             if status == domain.STATUS_CANCELADO:
                 db.execute(

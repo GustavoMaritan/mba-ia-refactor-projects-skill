@@ -39,6 +39,10 @@ class UnauthorizedError(AppError):
     status = 401
 
 
+class TooManyRequestsError(AppError):
+    status = 429
+
+
 class HealthCheckError(AppError):
     """Banco fora do ar; o corpo segue o formato do /health."""
 

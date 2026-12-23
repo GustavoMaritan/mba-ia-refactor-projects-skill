@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from flask import Flask
 from flask_cors import CORS
 
-from src import database
+from src import console_sql, database
 from src.config.settings import Settings
 from src.controllers.admin_controller import AdminController
 from src.controllers.pedido_controller import PedidoController
@@ -49,7 +49,7 @@ def create_app(settings=None):
     tokens = TokenService(settings.SECRET_KEY, settings.TOKEN_MAX_AGE)
     app.extensions["tokens"] = tokens
 
-    admin = AdminModel(database.get_db, partial(database.connect_readonly, settings.DATABASE_PATH))
+    admin = AdminModel(database.get_db, partial(console_sql.connect_readonly, settings.DATABASE_PATH))
 
     controllers = SimpleNamespace(
         produtos=ProdutoController(ProdutoService(produtos)),
@@ -58,7 +58,7 @@ def create_app(settings=None):
         admin=AdminController(AdminService(admin, settings)),
     )
 
+    app.extensions["settings"] = settings
     register_routes(app, controllers)
     register_error_handlers(app)
-    app.extensions["settings"] = settings
     return app

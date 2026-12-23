@@ -41,13 +41,19 @@ Dados de clientes e pedidos seguem restritos ao admin.
 
 ## Pedidos e estoque
 
-Criar o pedido baixa o estoque; mudar o status para `cancelado` devolve as quantidades na mesma transação. `cancelado` é estado final: qualquer troca depois disso responde `409`.
+Criar o pedido baixa o estoque; mudar o status para `cancelado` devolve as quantidades na mesma transação. O pedido só anda para a frente (`pendente`, `aprovado`, `enviado`, `entregue`, podendo pular etapas) e só pode ser cancelado antes do envio; `entregue` e `cancelado` são finais. Outra troca responde `409`.
+
+Em `PUT /produtos/<id>`, mande `estoque_lido` com o estoque que você leu para não desfazer a baixa de um pedido feito no meio tempo: se o valor mudou, a resposta é `409`. O campo é opcional.
 
 ## Limites de entrada
 
 Corpo até `MAX_CONTENT_LENGTH` bytes (padrão 1 MB, acima disso `413`), 100 itens por pedido, busca até 200 caracteres, descrição até 5000, preço e estoque até 1.000.000 e senha com pelo menos 8 caracteres em cadastro novo. Os valores ficam em `src/models/domain.py`.
 
 O campo `ativo` do produto é reservado: aparece na resposta, mas nenhuma regra usa o valor ainda.
+
+`POST /usuarios` e `POST /login` aceitam `TENTATIVAS_POR_MINUTO` chamadas por IP (padrão 30, contadas por processo); acima disso, `429`. As senhas do seed também precisam de 8 caracteres, senão a API não sobe.
+
+`GET /health` mostra contagens e ambiente só com o `X-Admin-Token`.
 
 ## Banco já existente
 
@@ -75,12 +81,15 @@ app.py                      # entry point
 src/
   app.py                    # create_app(): composition root
   config/settings.py        # configuração via ambiente
-  database.py               # conexão por request, schema e seed
+  database.py               # conexão por request e preparação do banco no boot
+  schema.py                 # tabelas e índices
+  seed.py                   # dados de exemplo
+  console_sql.py            # conexão somente leitura do /admin/query
   migracao.py               # leva bancos antigos para o schema atual
   errors.py                 # exceções de domínio
   models/                   # acesso a dados (SQL parametrizado) + constantes de domínio
   services/                 # regras de negócio, transações, notificações
   controllers/              # leitura do request e montagem da resposta
   views/routes.py           # mapa URL -> controller
-  middlewares/              # error handler central e auth das rotas admin
+  middlewares/              # error handler central auth e limite de tentativas
 ```
