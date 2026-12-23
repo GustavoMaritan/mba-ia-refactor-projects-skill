@@ -393,6 +393,7 @@ Smoke test: 105 chamadas, 63 idênticas, 42 diferenças intencionais (inclui o c
 
 ### Pendências e limites conhecidos (só MEDIUM/LOW ou decisão de produto)
 
+- **Projeto 1, auditoria final:** com as correções aplicadas a skill rodou mais uma vez (`reports/reexecucao-2/audit-project-1-final.md`): C0 · H0 · M4 · L5. Ficam em aberto, como MEDIUM: schema sem chaves estrangeiras (a integridade é garantida no código), falta de limite de tamanho em algumas entradas, preço sem teto e senha sem tamanho mínimo, e normalização diferente de e-mail e filtros. Os LOW são de organização.
 - **Projeto 1, dados de clientes:** `/usuarios` e `/pedidos/usuario/<id>` continuam só para admin; o token do login hoje serve para criar pedido.
 - **Projeto 3:** `GET /users` ainda lista o e-mail de todos os usuários (contrato original); escrita em tasks e categorias segue aberta (não é gestão de contas); tokens não são revogados ao trocar a senha.
 - **Projeto 2:** comprar com o e-mail de um cliente existente matricula aquela conta (comportamento original; não altera papel, senha nem dados).
