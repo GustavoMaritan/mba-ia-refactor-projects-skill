@@ -1,7 +1,7 @@
 import logging
 
-from src.errors import ValidationError
-from src.models.admin_model import ConsultaInvalida
+from src.errors import HealthCheckError, ValidationError
+from src.models.admin_model import BancoIndisponivel, ConsultaInvalida
 
 logger = logging.getLogger(__name__)
 
@@ -16,14 +16,17 @@ class AdminService:
         self.admin = admin
         self.settings = settings
 
-    def health(self):
-        return {
-            "status": "ok",
-            "database": "connected",
-            "counts": self.admin.contar_registros(),
-            "versao": self.settings.APP_VERSION,
-            "ambiente": self.settings.APP_ENV,
-        }
+    def health(self, detalhado=False):
+        """Contagens e ambiente só entram na resposta para o admin."""
+        try:
+            contagens = self.admin.contar_registros()
+        except BancoIndisponivel:
+            logger.exception("health check falhou")
+            raise HealthCheckError("banco indisponível")
+        resposta = {"status": "ok", "database": "connected", "versao": self.settings.APP_VERSION}
+        if detalhado:
+            resposta |= {"counts": contagens, "ambiente": self.settings.APP_ENV}
+        return resposta
 
     def reset_db(self):
         self.admin.limpar()

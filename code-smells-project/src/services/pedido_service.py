@@ -1,20 +1,13 @@
+import math
+
 from src.errors import BusinessRuleError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from src.models import domain
-from src.models.pedido_model import EstoqueInsuficiente, PedidoCancelado
+from src.models.pedido_model import EstoqueInsuficiente, ReferenciaInvalida, TransicaoInvalida
+from src.services.conversao import inteiro
 
 
-ID_DIGITOS_MAX = len(str(domain.INTEIRO_MAX))
-
-
-def _id_inteiro(valor):
-    """Converte o id vindo do JSON (1, 1.0 ou "1") para int; None se não for um id."""
-    if isinstance(valor, float) and valor.is_integer():
-        valor = int(valor)
-    elif isinstance(valor, str) and valor.strip().isdecimal() and len(valor.strip()) <= ID_DIGITOS_MAX:
-        valor = int(valor.strip())
-    if isinstance(valor, bool) or not isinstance(valor, int) or abs(valor) > domain.INTEIRO_MAX:
-        return None
-    return valor
+def _id(valor):
+    return inteiro(valor, aceita_texto=True)
 
 
 class PedidoService:
@@ -26,19 +19,21 @@ class PedidoService:
 
     def criar(self, usuario, itens, usuario_informado=None):
         """`usuario` vem do token; `usuario_informado` é o usuario_id do body, aceito só se for o mesmo."""
-        if usuario_informado is not None and _id_inteiro(usuario_informado) != usuario:
+        if usuario_informado is not None and _id(usuario_informado) != usuario:
             raise ForbiddenError("Não é permitido criar pedido para outro usuário")
         if not itens:
             raise ValidationError("Pedido deve ter pelo menos 1 item")
         if not isinstance(itens, list):
             raise ValidationError("Item inválido")
+        if len(itens) > domain.ITENS_PEDIDO_MAX:
+            raise ValidationError(f"Pedido aceita no máximo {domain.ITENS_PEDIDO_MAX} itens")
         if not self.usuarios.existe(usuario):
             # conta removida depois do login
             raise UnauthorizedError("Faça login para continuar")
 
         # todos os produtos do pedido numa consulta só
         produtos = self.produtos.buscar_por_ids(
-            pid for pid in (_id_inteiro(item.get("produto_id")) for item in itens if isinstance(item, dict))
+            pid for pid in (_id(item.get("produto_id")) for item in itens if isinstance(item, dict))
             if pid is not None
         )
 
@@ -49,11 +44,11 @@ class PedidoService:
                 raise ValidationError("Item inválido")
             if isinstance(item["produto_id"], (list, dict)):
                 raise ValidationError("Item inválido")
-            quantidade = item["quantidade"]
-            if isinstance(quantidade, bool) or not isinstance(quantidade, int) or quantidade <= 0:
+            quantidade = inteiro(item["quantidade"])
+            if quantidade is None or quantidade <= 0:
                 # quantidade negativa aumentava o estoque
                 raise ValidationError("Quantidade inválida")
-            produto = produtos.get(_id_inteiro(item["produto_id"]))
+            produto = produtos.get(_id(item["produto_id"]))
             if produto is None:
                 raise BusinessRuleError(f"Produto {item['produto_id']} não encontrado", sucesso=False)
             if produto["estoque"] < quantidade:
@@ -65,10 +60,15 @@ class PedidoService:
                 "preco_unitario": produto["preco"],
             })
 
+        if not math.isfinite(total):
+            raise BusinessRuleError("Total do pedido inválido", sucesso=False)
+
         try:
             pedido_id = self.pedidos.criar(usuario, linhas, total)
         except EstoqueInsuficiente as erro:
             raise BusinessRuleError(f"Estoque insuficiente para {produtos[erro.produto_id]['nome']}", sucesso=False)
+        except ReferenciaInvalida:
+            raise ConflictError("Usuário ou produto do pedido não existe mais")
         self.notifier.pedido_criado(pedido_id, usuario)
         return {"pedido_id": pedido_id, "total": total}
 
@@ -80,8 +80,8 @@ class PedidoService:
             raise ValidationError("Status inválido")
         try:
             encontrado = self.pedidos.atualizar_status(pedido_id, status)
-        except PedidoCancelado:
-            raise ConflictError("Pedido cancelado não pode mudar de status")
+        except TransicaoInvalida as erro:
+            raise ConflictError(f"Pedido {erro.status_atual} não pode mudar para {status}")
         if not encontrado:
             raise NotFoundError("Pedido não encontrado")
         self.notifier.status_alterado(pedido_id, status)

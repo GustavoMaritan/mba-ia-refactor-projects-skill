@@ -7,13 +7,13 @@ from src.errors import AppError
 
 logger = logging.getLogger(__name__)
 
-MENSAGENS_HTTP = {404: "Rota não encontrada", 405: "Método não permitido"}
+MENSAGENS_HTTP = {404: "Rota não encontrada", 405: "Método não permitido", 413: "Requisição muito grande"}
 
 
 def register_error_handlers(app):
     @app.errorhandler(AppError)
     def handle_app_error(err):
-        return jsonify({"erro": err.message, **err.extra}), err.status
+        return jsonify(err.corpo()), err.status
 
     @app.errorhandler(HTTPException)
     def handle_http_error(err):

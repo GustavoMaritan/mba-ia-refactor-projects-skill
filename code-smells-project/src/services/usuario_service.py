@@ -1,5 +1,6 @@
 import logging
 import re
+import secrets
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -8,6 +9,9 @@ from src.models import domain
 from src.models.usuario_model import EmailDuplicado
 
 logger = logging.getLogger(__name__)
+
+# comparado quando a conta não existe, para o tempo de resposta não revelar isso
+HASH_FICTICIO = generate_password_hash(secrets.token_hex(16))
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -34,11 +38,15 @@ class UsuarioService:
             raise ValidationError("Nome, email e senha são obrigatórios")
         if not _texto(nome, email, senha):
             raise ValidationError("Nome, email e senha devem ser texto")
-        email = email.strip()
+        nome, email = nome.strip(), email.strip()
+        if not nome or not email:
+            raise ValidationError("Nome, email e senha são obrigatórios")
         if len(email) > domain.EMAIL_MAX or not EMAIL_RE.match(email):
             raise ValidationError("Email inválido")
         if len(nome) > domain.NOME_USUARIO_MAX:
             raise ValidationError("Nome muito longo")
+        if len(senha) < domain.SENHA_MIN:
+            raise ValidationError(f"Senha deve ter pelo menos {domain.SENHA_MIN} caracteres")
         if self.usuarios.email_em_uso(email):
             raise ValidationError("Email já cadastrado")
         try:
@@ -51,8 +59,9 @@ class UsuarioService:
     def autenticar(self, email, senha):
         if not email or not senha or not _texto(email, senha):
             raise ValidationError("Email e senha são obrigatórios")
-        usuario = self.usuarios.buscar_credenciais(email)
-        if usuario and usuario["senha"] and check_password_hash(usuario["senha"], senha):
+        usuario = self.usuarios.buscar_credenciais(email.strip())
+        senha_hash = (usuario and usuario["senha"]) or HASH_FICTICIO
+        if check_password_hash(senha_hash, senha) and senha_hash is not HASH_FICTICIO:
             logger.info("login ok: id=%s", usuario["id"])
             return {k: usuario[k] for k in ("id", "nome", "email", "tipo")}
         logger.info("login falhou")

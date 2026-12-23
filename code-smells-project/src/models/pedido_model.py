@@ -1,3 +1,5 @@
+import sqlite3
+
 from src.models import domain
 
 
@@ -7,8 +9,14 @@ class EstoqueInsuficiente(Exception):
         self.produto_id = produto_id
 
 
-class PedidoCancelado(Exception):
-    """Cancelado é estado final: o estoque já voltou."""
+class ReferenciaInvalida(Exception):
+    """Usuário ou produto do pedido foi removido durante a gravação."""
+
+
+class TransicaoInvalida(Exception):
+    def __init__(self, status_atual):
+        super().__init__(status_atual)
+        self.status_atual = status_atual
 
 
 class PedidoModel:
@@ -16,6 +24,12 @@ class PedidoModel:
         self._db = get_db
 
     def criar(self, usuario_id, itens, total):
+        try:
+            return self._gravar(usuario_id, itens, total)
+        except sqlite3.IntegrityError as erro:
+            raise ReferenciaInvalida from erro
+
+    def _gravar(self, usuario_id, itens, total):
         """Grava pedido, itens e baixa de estoque numa transação só.
 
         itens: lista de dicts com produto_id, quantidade e preco_unitario.
@@ -27,18 +41,18 @@ class PedidoModel:
                 (usuario_id, domain.STATUS_INICIAL, total),
             )
             pedido_id = cur.lastrowid
-            db.executemany(
-                "INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
-                [(pedido_id, item["produto_id"], item["quantidade"], item["preco_unitario"]) for item in itens],
-            )
             for item in itens:
-                # baixa condicional: se outro pedido levou o estoque antes, desfaz tudo
+                # baixa condicional, antes dos itens: se o estoque ou o produto sumiu, desfaz tudo
                 cur = db.execute(
                     "UPDATE produtos SET estoque = estoque - ? WHERE id = ? AND estoque >= ?",
                     (item["quantidade"], item["produto_id"], item["quantidade"]),
                 )
                 if cur.rowcount == 0:
                     raise EstoqueInsuficiente(item["produto_id"])
+            db.executemany(
+                "INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
+                [(pedido_id, item["produto_id"], item["quantidade"], item["preco_unitario"]) for item in itens],
+            )
         return pedido_id
 
     def listar(self, usuario_id=None):
@@ -51,10 +65,10 @@ class PedidoModel:
         ).fetchall()
         itens = db.execute(
             f"""SELECT i.pedido_id, i.produto_id, i.quantidade, i.preco_unitario,
-                       pr.id AS produto_existe, pr.nome AS produto_nome
+                       pr.nome AS produto_nome
                 FROM itens_pedido i
                 JOIN pedidos p ON p.id = i.pedido_id
-                LEFT JOIN produtos pr ON pr.id = i.produto_id
+                JOIN produtos pr ON pr.id = i.produto_id
                 {where}
                 ORDER BY i.id""",
             params,
@@ -64,7 +78,7 @@ class PedidoModel:
         for item in itens:
             por_pedido.setdefault(item["pedido_id"], []).append({
                 "produto_id": item["produto_id"],
-                "produto_nome": item["produto_nome"] if item["produto_existe"] is not None else "Desconhecido",
+                "produto_nome": item["produto_nome"],
                 "quantidade": item["quantidade"],
                 "preco_unitario": item["preco_unitario"],
             })
@@ -73,18 +87,21 @@ class PedidoModel:
     def atualizar_status(self, pedido_id, status):
         """Troca o status; ao cancelar, devolve o estoque na mesma transação.
 
-        Devolve False quando o pedido não existe. Pedido cancelado não volta para outro
-        status, e cancelar de novo é recusado, para o estoque não ser devolvido duas vezes.
+        Devolve False quando o pedido não existe. A transição é conferida no próprio UPDATE,
+        então duas trocas simultâneas não passam juntas nem devolvem o estoque duas vezes.
         """
         db = self._db()
         with db:
+            origens = domain.ORIGENS_STATUS[status]
+            marcadores = ", ".join("?" for _ in origens)
             cur = db.execute(
-                "UPDATE pedidos SET status = ? WHERE id = ? AND status <> ?",
-                (status, pedido_id, domain.STATUS_CANCELADO),
+                f"UPDATE pedidos SET status = ? WHERE id = ? AND status IN ({marcadores})",
+                (status, pedido_id, *origens),
             )
             if cur.rowcount == 0:
-                if db.execute("SELECT 1 FROM pedidos WHERE id = ?", (pedido_id,)).fetchone():
-                    raise PedidoCancelado
+                atual = db.execute("SELECT status FROM pedidos WHERE id = ?", (pedido_id,)).fetchone()
+                if atual:
+                    raise TransicaoInvalida(atual["status"])
                 return False
             if status == domain.STATUS_CANCELADO:
                 db.execute(
